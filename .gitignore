@@ -1,0 +1,22 @@
+data/
+.env
+__pycache__/
+*.pyc
+
+# Secrets et données personnelles
+.env
+data/
+*.sqlite*
+*.db
+*.log
+*.zip
+qr.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editeurs
+.vscode/
+.idea/
