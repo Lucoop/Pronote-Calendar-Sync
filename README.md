@@ -1,12 +1,13 @@
-# Pronote Calendar Sync Cloud — 0.1.0-dev
+# Pronote Calendar Sync Cloud — 0.2.0-dev
 
 Réécriture indépendante du service self-hosted. Ce premier socle est une **démo locale**, pas un SaaS déployable avec de vrais comptes. Aucune notification, aucun ntfy, aucun Web Push.
 
 ## Démarrer
 
-Python 3.11+ (zoneinfo et données de fuseaux horaires système nécessaires). Depuis ce dossier :
+Python 3.11+. Installer les dépendances, notamment tzdata sous Windows. Depuis ce dossier :
 
 ```sh
+python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 python -m backend.demo
 ```
@@ -32,8 +33,12 @@ Bêta sur invitation, 10 utilisateurs, gratuité stricte, Magic Link, aucun syst
 3. Ajouter un adaptateur Pronotepy isolé, tester le renouvellement des sessions, valider strictement les destinations QR contre SSRF (y compris redirections et DNS), chiffrer les sessions avec AEAD et clé hors base. Aucun mot de passe EduConnect conservé. Ne jamais journaliser QR, PIN ou jetons.
 4. Ajouter une file durable de travaux, verrou par compte, jitter, quotas et délais de reprise ; publier uniquement un snapshot complet en transaction ; préserver le dernier succès en cas de panne. UID stables lors de modifications à valider sur de vrais cours.
 5. API privée, jetons iCal aléatoires révocables stockés hachés, cache privé, suppression complète du compte et sauvegardes. Éviter les secrets dans les logs HTTP/CDN. Tester l'isolation inter-utilisateur et les politiques SQL.
-6. Remplacer la démo par le tableau de bord authentifié (React si utile), aperçu calendrier, activité et paramètres, administration des invitations. Vérifier les obligations de protection des données des élèves et les conditions Pronote avant la bêta.
+6. Remplacer la démo par le tableau de bord authentifié (React si utile), statistiques uniquement, activité et paramètres, administration des invitations. Vérifier les obligations de protection des données des élèves et les conditions Pronote avant la bêta.
 
 ## Import Git
 
 Utiliser une copie de travail séparée de celle du serveur personnel. Voir `IMPORT.md`. Le dépôt main doit rester intact. Ne pas importer les sessions, bases ou secrets locaux.
+
+## Interface 0.2.0
+
+Accueil, Activité et Réglages. `/api/demo` ne renvoie que des statistiques, sans événements. `/demo.ics` reste un export fictif. La prochaine échéance est théorique ; aucun ordonnanceur ni compte réel ne fonctionne dans cette démo.
