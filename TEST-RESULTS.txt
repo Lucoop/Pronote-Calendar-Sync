@@ -1,16 +1,55 @@
-test_cancel (test_domain.DomainTests.test_cancel) ... ok
-test_dst (test_domain.DomainTests.test_dst) ... ok
-test_duplicate (test_domain.DomainTests.test_duplicate) ... ok
-test_fold (test_domain.DomainTests.test_fold) ... ok
-test_ical (test_domain.DomainTests.test_ical) ... ok
-test_invalid (test_domain.DomainTests.test_invalid) ... ok
-test_monday (test_domain.DomainTests.test_monday) ... ok
-test_outside (test_domain.DomainTests.test_outside) ... ok
-test_schedule (test_domain.DomainTests.test_schedule) ... ok
-test_weekend (test_domain.DomainTests.test_weekend) ... ok
-test_window (test_domain.DomainTests.test_window) ... ok
+test_baseline (test_core.Core.test_baseline) ... ok
+test_cancel (test_core.Core.test_cancel) ... ok
+test_duplicate (test_core.Core.test_duplicate) ... ok
+test_empty (test_core.Core.test_empty) ... ok
+test_failure (test_core.Core.test_failure) ... ok
+test_future_silent (test_core.Core.test_future_silent) ... ok
+test_http (test_core.Core.test_http) ... ok
+test_ical (test_core.Core.test_ical) ... ok
+test_move (test_core.Core.test_move) ... ok
+test_notification (test_core.Core.test_notification) ... ok
+test_outbox_persistence (test_core.Core.test_outbox_persistence) ... ok
+test_rollover (test_core.Core.test_rollover) ... ok
+test_room (test_core.Core.test_room) ... ok
+test_schedule (test_core.Core.test_schedule) ... ok
+test_teacher_silent (test_core.Core.test_teacher_silent) ... ok
+test_window (test_core.Core.test_window) ... ok
 
 ----------------------------------------------------------------------
-Ran 11 tests in 0.002s
+Ran 16 tests in 0.691s
 
 OK
+TAP version 13
+# Subtest: ajout, mise à jour, pas de doublon, suppression
+ok 1 - ajout, mise à jour, pas de doublon, suppression
+  ---
+  duration_ms: 1.718924
+  type: 'test'
+  ...
+# Subtest: réponse périmée ne supprime rien
+ok 2 - réponse périmée ne supprime rien
+  ---
+  duration_ms: 0.343825
+  type: 'test'
+  ...
+# Subtest: événement non géré préservé
+ok 3 - événement non géré préservé
+  ---
+  duration_ms: 0.362723
+  type: 'test'
+  ...
+# Subtest: échec de création ne supprime pas les anciens
+ok 4 - échec de création ne supprime pas les anciens
+  ---
+  duration_ms: 1.087579
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 53.671224
