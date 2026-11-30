@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, time
 import json, hashlib
 from .domain import Event, PARIS, window, visible, ical, scheduled, UTC
 
-ROOT=Path(__file__).resolve().parents[1]/'frontend'
+ROOT=Path(__file__).resolve().parents[1]/'demo_frontend'
 
 def sample(now):
     a,_=window(now)

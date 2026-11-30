@@ -1,6 +1,99 @@
-test_http (test_dashboard.DashboardTests.test_http) ... 127.0.0.1 - - [29/Nov/2026 13:45:17] "GET /api/demo HTTP/1.1" 200 -
-127.0.0.1 - - [29/Nov/2026 13:45:17] "GET /demo.ics HTTP/1.1" 200 -
-127.0.0.1 - - [29/Nov/2026 13:45:17] "GET / HTTP/1.1" 200 -
+Cloudflare Pages Functions — 0.3.1-dev
+
+TAP version 13
+# Subtest: health configured
+ok 1 - health configured
+  ---
+  duration_ms: 22.153196
+  type: 'test'
+  ...
+# Subtest: anonymous refused
+ok 2 - anonymous refused
+  ---
+  duration_ms: 0.708643
+  type: 'test'
+  ...
+# Subtest: origin protected
+ok 3 - origin protected
+  ---
+  duration_ms: 0.406775
+  type: 'test'
+  ...
+# Subtest: login no signup
+ok 4 - login no signup
+  ---
+  duration_ms: 1.132715
+  type: 'test'
+  ...
+# Subtest: invalid email
+ok 5 - invalid email
+  ---
+  duration_ms: 0.660059
+  type: 'test'
+  ...
+# Subtest: verify secure cookie
+ok 6 - verify secure cookie
+  ---
+  duration_ms: 2.471201
+  type: 'test'
+  ...
+# Subtest: nonmember cannot get cookie
+ok 7 - nonmember cannot get cookie
+  ---
+  duration_ms: 1.129309
+  type: 'test'
+  ...
+# Subtest: stats only, user scoped
+ok 8 - stats only, user scoped
+  ---
+  duration_ms: 0.860513
+  type: 'test'
+  ...
+# Subtest: logout clears cookie
+ok 9 - logout clears cookie
+  ---
+  duration_ms: 0.70738
+  type: 'test'
+  ...
+# Subtest: oversize rejected
+ok 10 - oversize rejected
+  ---
+  duration_ms: 0.814983
+  type: 'test'
+  ...
+# Subtest: bad config fails closed
+ok 11 - bad config fails closed
+  ---
+  duration_ms: 0.450632
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 115.368409
+
+test_config (test_auth.AuthTests.test_config) ... ok
+test_cross_origin (test_auth.AuthTests.test_cross_origin) ... ok
+test_invalid_cookie (test_auth.AuthTests.test_invalid_cookie) ... ok
+test_invalid_type (test_auth.AuthTests.test_invalid_type) ... ok
+test_invite (test_auth.AuthTests.test_invite) ... ok
+test_login_no_signup (test_auth.AuthTests.test_login_no_signup) ... ok
+test_logout (test_auth.AuthTests.test_logout) ... ok
+test_outsider (test_auth.AuthTests.test_outsider) ... ok
+test_outsider_dashboard (test_auth.AuthTests.test_outsider_dashboard) ... ok
+test_rate_limit (test_auth.AuthTests.test_rate_limit) ... ok
+test_requires_cookie (test_auth.AuthTests.test_requires_cookie) ... ok
+test_two_accounts_mock (test_auth.AuthTests.test_two_accounts_mock) ... ok
+test_verify_cookie (test_auth.AuthTests.test_verify_cookie) ... ok
+test_wrong_host (test_auth.AuthTests.test_wrong_host) ... ok
+test_http (test_dashboard.DashboardTests.test_http) ... 127.0.0.1 - - [30/Nov/2026 20:13:06] "GET /api/demo HTTP/1.1" 200 -
+127.0.0.1 - - [30/Nov/2026 20:13:06] "GET /demo.ics HTTP/1.1" 200 -
+127.0.0.1 - - [30/Nov/2026 20:13:06] "GET / HTTP/1.1" 200 -
 ok
 test_stats_only (test_dashboard.DashboardTests.test_stats_only) ... ok
 test_cancel (test_domain.DomainTests.test_cancel) ... ok
@@ -16,6 +109,6 @@ test_weekend (test_domain.DomainTests.test_weekend) ... ok
 test_window (test_domain.DomainTests.test_window) ... ok
 
 ----------------------------------------------------------------------
-Ran 13 tests in 0.522s
+Ran 27 tests in 7.571s
 
 OK
