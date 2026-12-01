@@ -1,4 +1,5 @@
 import logging
+from urllib.error import HTTPError
 import os,time,threading, argparse,fcntl,secrets,re
 from pathlib import Path
 from .core import Store,now,scheduled,active,window
@@ -50,6 +51,7 @@ def main():
             topic=(data/'ntfy-topic').read_text().strip(); secret=data/'ntfy-token'
             for id,priority,kind in store.pending():
                 publish(topic,priority,kind,secret.read_text().strip() if secret.exists() else None);store.ack(id);log.info("Notification ntfy envoyée type=%s priorité=%d",kind,priority)
+        except HTTPError as e: log.warning('ntfy indisponible; notification conservée statut_http=%s',e.code)
         except Exception as e: log.warning('ntfy indisponible; notification conservée exception=%s',type(e).__name__)
         finally: fcntl.flock(lock,fcntl.LOCK_UN)
     if args.command=='once':
