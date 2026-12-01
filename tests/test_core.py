@@ -55,5 +55,5 @@ class Core(unittest.TestCase):
         finally: server.shutdown();thread.join();server.server_close()
     @patch('src.notify.urllib.request.urlopen')
     def test_notification(self,urlopen):
-        urlopen.return_value.__enter__.return_value.status=200;publish('a'*64,4,'change');req=urlopen.call_args.args[0];body=json.loads(req.data);self.assertEqual(body['priority'],4);self.assertNotIn('Math',body['message']);self.assertFalse(body['cache'])
+        urlopen.return_value.__enter__.return_value.status=200;publish('a'*64,4,'change');req=urlopen.call_args.args[0];self.assertEqual(req.get_header('Priority'),'4');self.assertNotIn('Math',req.data.decode());self.assertEqual(req.get_header('Cache'),'no')
 if __name__=='__main__': unittest.main()

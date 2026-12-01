@@ -19,7 +19,7 @@ class Notify(unittest.TestCase):
             self.assertEqual(request.get_header('Title'), 'Calendrier')
             self.assertEqual(request.get_header('Tags'), 'calendar')
             self.assertIsNone(request.get_header('Authorization'))
-            self.assertEqual(request.data.decode('utf-8'), 'Une mise à jour est disponible. Lancez votre raccourci de synchronisation.')
+            self.assertEqual(request.data.decode('utf-8'), 'Votre emploi du temps Pronote a changé. Le calendrier sera actualisé lors de sa prochaine synchronisation.')
             self.assertEqual(send.call_args.kwargs['timeout'], 15)
 
     def test_authenticated_error_notification(self):

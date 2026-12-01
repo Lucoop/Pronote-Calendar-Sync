@@ -1,4 +1,7 @@
-data/
-.env
-__pycache__/
-*.pyc
+**
+!Dockerfile
+!src/
+!src/**
+**/__pycache__/
+**/*.pyc
+**/*.bak
