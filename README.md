@@ -38,6 +38,25 @@ docker compose logs --tail=30 syncp
 - Le site n'écoute que sur `127.0.0.1:8080`. L'accès depuis internet passe par Cloudflare Tunnel (service `cloudflared`), sans ouvrir de port sur la box.
 - Dans Cloudflare Zero Trust > Networks > Tunnels : créer un tunnel, copier son jeton dans `.env`, puis ajouter l'adresse publique `syncp.todomika.fr` → `http://syncp:8080`. **Ne pas** ajouter de règle Cloudflare Access (chaque connexion Access compte dans la limite gratuite de 50).
 
+## Branches et mise à jour automatique
+
+- **`develop/cloud`** = la version en ligne. Le serveur la suit tout seul.
+- **`dev`** = la branche de travail. On la fusionne dans `develop/cloud` quand une version est prête.
+
+Installation, une fois sur le serveur (dans le dossier du projet) :
+
+```sh
+bash deploy/install.sh
+```
+
+Toutes les 5 minutes, `deploy/update.sh` regarde si `develop/cloud` a de nouveaux commits sur GitHub. Si oui : `git merge --ff-only`, reconstruction des conteneurs, puis vérification que le site répond. Si le site ne répond pas dans la minute, retour automatique à la version précédente. `data/` et `.env` ne sont jamais touchés. Un historique réécrit (push forcé) est refusé.
+
+```sh
+journalctl -u syncp-update -n 30          # dernières mises à jour
+sudo systemctl start syncp-update         # vérifier tout de suite
+sudo systemctl disable --now syncp-update.timer   # couper la mise à jour automatique
+```
+
 Commandes utiles :
 
 ```sh
