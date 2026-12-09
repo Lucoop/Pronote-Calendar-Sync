@@ -1,0 +1,530 @@
+/* =========================================================
+   SyncP — rendu des vues & navigation
+   Dépend de : data.js (données), pixel-reveal.js (animation)
+   ========================================================= */
+
+const VIEWS = {
+  accueil: { title: "Accueil", render: renderHome },
+  profil: { title: "Profil", render: renderProfile },
+  logs: { title: "Logs", render: renderLogs },
+  connexion: { title: "Connexion", render: renderLogin },   // hors menu
+};
+const DEFAULT_VIEW = "accueil";
+/* anciennes adresses encore valides */
+const VIEW_ALIASES = { parametres: "profil", journal: "logs" };
+
+const viewEl = document.getElementById("view");
+
+let currentUser = null;            // compte connecté (null = connexion requise)
+let serverInfo = { demo: false };
+
+/* ---------- Utilitaires ---------- */
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[c]);
+}
+
+function tz() {
+  return getSettings().timezone;
+}
+
+function formatTime(iso) {
+  return new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: tz() })
+    .format(new Date(iso));
+}
+
+function formatDate(iso) {
+  return new Intl.DateTimeFormat("fr-FR", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz(),
+  }).format(new Date(iso));
+}
+
+function formatDateTime(iso) {
+  return new Intl.DateTimeFormat("fr-FR", {
+    weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: tz(),
+  }).format(new Date(iso));
+}
+
+/** Clé AAAA-MM-JJ dans le fuseau choisi (pour regrouper par jour). */
+function dayKey(date) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz() }).format(date);
+}
+
+function dayLabel(iso) {
+  const key = dayKey(new Date(iso));
+  const today = dayKey(new Date());
+  const yesterday = dayKey(new Date(Date.now() - 86400000));
+  if (key === today) return "Aujourd'hui";
+  if (key === yesterday) return "Hier";
+  const label = new Intl.DateTimeFormat("fr-FR", {
+    weekday: "long", day: "numeric", month: "long", timeZone: tz(),
+  }).format(new Date(iso));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/* Icônes : même grille 24 px, trait 1.75, extrémités arrondies. */
+const ICONS = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  cross: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  change: '<path d="M4 8h13l-3.5-3.5"/><path d="M20 16H7l3.5 3.5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.6 3.6-6 8-6s8 2.4 8 6"/>',
+};
+
+function icon(name, cls = "icon") {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+const LOG_TYPES = {
+  sync_success: { label: "Synchronisation réussie", cls: "is-success", icon: "check" },
+  sync_error: { label: "Synchronisation échouée", cls: "is-error", icon: "cross" },
+  course_change: { label: "Modification de cours", cls: "is-change", icon: "change" },
+};
+
+/* ---------- Accueil ---------- */
+
+async function renderHome() {
+  const [sync, change] = await Promise.all([getLastSync(), getLastCourseChange()]);
+
+  const syncBlock = sync
+    ? `
+      <p class="sync-time">${esc(formatTime(sync.at))}</p>
+      <p class="muted">${esc(capitalize(formatDate(sync.at)))}</p>
+      <p class="status ${sync.ok ? "is-success" : "is-error"}">
+        <span class="status-dot" aria-hidden="true"></span>
+        ${sync.ok ? "Réussie" : "Échec"}
+        ${sync.detail ? `<span class="status-detail">· ${esc(sync.detail)}</span>` : ""}
+      </p>`
+    : `<p class="empty">Aucune synchronisation pour l'instant : la première est en cours.</p>`;
+
+  const changeBlock = change
+    ? `
+      <div class="change-head">
+        <p class="change-subject">${esc(change.subject)}</p>
+        <span class="tag">${esc(change.kind)}</span>
+      </div>
+      <dl class="change-meta">
+        <div><dt>Cours concerné</dt><dd>${esc(capitalize(formatDateTime(change.courseAt)))}</dd></div>
+        <div><dt>Détectée le</dt><dd>${esc(capitalize(formatDateTime(change.detectedAt)))}</dd></div>
+      </dl>
+      <div class="diff">
+        <div class="diff-side"><span class="diff-label">Avant</span><span class="diff-before">${esc(change.before)}</span></div>
+        <span class="diff-arrow" aria-hidden="true">→</span>
+        <div class="diff-side"><span class="diff-label">Après</span><span class="diff-after">${esc(change.after)}</span></div>
+      </div>`
+    : `<p class="empty">Aucune modification récente</p>`;
+
+  return `
+    <h1 class="sr-only">Accueil</h1>
+    ${reloginBanner()}
+    <section class="card" data-px aria-labelledby="h-sync">
+      <h2 class="card-label" id="h-sync">Dernière synchronisation</h2>
+      ${syncBlock}
+    </section>
+    <section class="card" data-px aria-labelledby="h-change">
+      <h2 class="card-label" id="h-change">Dernière modification de cours</h2>
+      ${changeBlock}
+    </section>`;
+}
+
+/* ---------- Paramètres ---------- */
+
+function timezoneList(current) {
+  let zones = [];
+  try { zones = Intl.supportedValuesOf("timeZone"); } catch { /* navigateur ancien */ }
+  if (!zones.length) zones = ["Europe/Paris", "Europe/Brussels", "Europe/Zurich", "America/Montreal", "Indian/Reunion", "Pacific/Noumea", "UTC"];
+  if (!zones.includes(current)) zones.unshift(current);
+  return zones;
+}
+
+function renderSettings() {
+  const s = getSettings();
+  const zones = timezoneList(s.timezone).map((z) =>
+    `<option value="${esc(z)}" ${z === s.timezone ? "selected" : ""}>${esc(z.replace(/_/g, " "))}</option>`).join("");
+
+  return `
+    <h2 class="section-title" id="h-settings">Paramètres</h2>
+    <form class="card settings" id="settings-form" data-px aria-labelledby="h-settings" novalidate>
+      <div class="setting">
+        <div class="setting-text">
+          <label for="set-tz">Fuseau horaire</label>
+          <p class="muted">Utilisé pour afficher les heures sur ce site.</p>
+        </div>
+        <select id="set-tz" name="timezone">${zones}</select>
+      </div>
+      <div class="settings-actions">
+        <p class="save-status" id="save-status" role="status" aria-live="polite"></p>
+        <button type="submit" class="btn">Enregistrer</button>
+      </div>
+    </form>
+    <p class="note">Le calendrier est rafraîchi par iOS lui-même : la fréquence de mise à jour d'un abonnement ne peut pas être réglée depuis ce site.</p>`;
+}
+
+function setStatus(el, text, ok) {
+  el.textContent = text;
+  el.className = "save-status" + (text ? (ok ? " is-success" : " is-error") : "");
+}
+
+function bindSettings() {
+  const form = document.getElementById("settings-form");
+  const status = document.getElementById("save-status");
+
+  form.addEventListener("input", () => setStatus(status, ""));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await saveSettings({ timezone: form.elements.timezone.value });
+      setStatus(status, "Paramètres enregistrés", true);
+    } catch {
+      setStatus(status, "Impossible d'enregistrer les paramètres", false);
+    }
+  });
+}
+
+/* ---------- Logs ---------- */
+
+async function renderLogs() {
+  const logs = await getActivityLogs();
+  if (!logs.length) {
+    return `
+      <h1 class="view-title" tabindex="-1">Logs</h1>
+      <div class="card" data-px><p class="empty">Aucune activité enregistrée</p></div>`;
+  }
+
+  const groups = new Map();
+  for (const log of logs) {
+    const key = dayKey(new Date(log.at));
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(log);
+  }
+
+  const html = [...groups.values()].map((items) => `
+    <section class="log-day">
+      <h2 class="log-date">${esc(dayLabel(items[0].at))}</h2>
+      <ol class="log-list">
+        ${items.map(renderLogEntry).join("")}
+      </ol>
+    </section>`).join("");
+
+  return `<h1 class="view-title" tabindex="-1">Logs</h1>${html}`;
+}
+
+function renderLogEntry(log) {
+  const t = LOG_TYPES[log.type];
+  const detail = log.type === "course_change" && log.change
+    ? `${esc(log.change.before)} → ${esc(log.change.after)} · cours du ${esc(formatDateTime(log.change.courseAt))}`
+    : esc(log.detail || "");
+  return `
+    <li class="log ${t.cls}" data-px>
+      <time class="log-time" datetime="${esc(log.at)}">${esc(formatTime(log.at))}</time>
+      <span class="log-icon" aria-hidden="true">${icon(t.icon)}</span>
+      <div class="log-body">
+        <p class="log-type">${esc(t.label)}</p>
+        <p class="log-summary">${esc(log.summary)}</p>
+        ${detail ? `<p class="log-detail">${detail}</p>` : ""}
+      </div>
+    </li>`;
+}
+
+/* ---------- Profil ---------- */
+
+function reloginBanner() {
+  if (!currentUser || !currentUser.needsLogin) return "";
+  return `
+    <section class="card banner is-error" data-px role="alert">
+      <p><strong>Reconnexion à Pronote nécessaire.</strong> Ton calendrier n'est plus mis à jour.</p>
+      <a class="btn" href="#connexion" data-nav="connexion">Me reconnecter</a>
+    </section>`;
+}
+
+async function renderProfile() {
+  const u = currentUser;
+  return `
+    <h1 class="view-title" tabindex="-1">Profil</h1>
+    ${reloginBanner()}
+    <section class="card profile" data-px aria-label="Compte connecté">
+      <span class="avatar" aria-hidden="true">${icon("user", "icon icon-lg")}</span>
+      <div>
+        <p class="profile-name">${esc(u.name)}</p>
+        <p class="muted">${esc(u.detail)}</p>
+      </div>
+    </section>
+
+    <h2 class="section-title" id="h-ical">Ton calendrier</h2>
+    <section class="card ical" data-px aria-labelledby="h-ical">
+      <p class="muted">Sur ton iPhone, touche le bouton puis « S'abonner ». Ton emploi du temps apparaît dans l'app Calendrier.</p>
+      <a class="btn btn-wide" href="${esc(u.webcalUrl)}">Ajouter au calendrier de l'iPhone</a>
+      <div class="link-row">
+        <input type="text" id="ical-url" value="${esc(u.icalUrl)}" readonly aria-label="Lien du calendrier" />
+        <button type="button" class="btn btn-secondary" id="copy-ical">Copier</button>
+      </div>
+      <p class="note">Ce lien est personnel : toute personne qui l'a peut voir ton emploi du temps.
+        <button type="button" class="link-btn" id="rotate-ical" data-confirm="Confirmer : l'ancien lien ne marchera plus">Créer un nouveau lien</button></p>
+      <p class="save-status" id="ical-status" role="status" aria-live="polite"></p>
+    </section>
+
+    ${renderSettings()}
+
+    <h2 class="section-title">Compte</h2>
+    <section class="card account" data-px>
+      <div class="account-actions">
+        <button type="button" class="btn btn-secondary" id="logout">Se déconnecter</button>
+        <button type="button" class="btn btn-danger" id="delete-account" data-confirm="Confirmer la suppression">Supprimer mon compte</button>
+      </div>
+      <p class="muted">La suppression efface ton lien, ton historique et ta connexion Pronote de ce serveur.</p>
+      <p class="save-status" id="account-status" role="status" aria-live="polite"></p>
+    </section>`;
+}
+
+/** Bouton à deux clics : le premier demande confirmation (pas de confirm()). */
+function confirmButton(btn, action) {
+  const label = btn.textContent;
+  let timer = null;
+  btn.addEventListener("click", async () => {
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = "1";
+      btn.textContent = btn.dataset.confirm;
+      timer = setTimeout(() => { delete btn.dataset.armed; btn.textContent = label; }, 5000);
+      return;
+    }
+    clearTimeout(timer);
+    delete btn.dataset.armed;
+    btn.textContent = label;
+    btn.disabled = true;
+    try { await action(); } finally { btn.disabled = false; }
+  });
+}
+
+function bindProfile() {
+  bindSettings();
+  const icalStatus = document.getElementById("ical-status");
+  const accountStatus = document.getElementById("account-status");
+
+  document.getElementById("copy-ical").addEventListener("click", async () => {
+    const input = document.getElementById("ical-url");
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch {
+      input.select();
+      document.execCommand("copy");
+    }
+    setStatus(icalStatus, "Lien copié", true);
+  });
+
+  confirmButton(document.getElementById("rotate-ical"), async () => {
+    try {
+      currentUser = await rotateIcal();
+      await navigateTo("profil", { replace: true });
+      setStatus(document.getElementById("ical-status"), "Nouveau lien créé : abonne-toi à nouveau sur l'iPhone", true);
+    } catch (e) {
+      setStatus(icalStatus, e.message, false);
+    }
+  });
+
+  document.getElementById("logout").addEventListener("click", async () => {
+    try { await logout(); } catch { /* la session sera de toute façon oubliée */ }
+    currentUser = null;
+    navigateTo("connexion");
+  });
+
+  confirmButton(document.getElementById("delete-account"), async () => {
+    try {
+      await deleteAccount();
+      currentUser = null;
+      navigateTo("connexion");
+    } catch (e) {
+      setStatus(accountStatus, e.message, false);
+    }
+  });
+}
+
+/* ---------- Connexion ---------- */
+
+async function renderLogin() {
+  const demo = serverInfo.demo
+    ? `<p class="note">Mode démo : ouvre « Je ne peux pas prendre de photo », écris <code>{}</code>, puis le code <code>0000</code>.</p>`
+    : "";
+  return `
+    <h1 class="view-title" tabindex="-1">${currentUser ? "Reconnexion à Pronote" : "Connexion"}</h1>
+    <p class="muted intro">Relie ton compte Pronote pour obtenir ton lien de calendrier iPhone. Aucun mot de passe n'est demandé.</p>
+    <form class="card login" id="login-form" data-px novalidate>
+      <ol class="steps">
+        <li>
+          <p class="step-title">Crée un QR code dans Pronote</p>
+          <p class="muted">Sur un ordinateur, connecte-toi à Pronote et clique sur l'icône QR code en haut de la page. Choisis un code à 4 chiffres. Le QR code n'est valable que quelques minutes.</p>
+        </li>
+        <li>
+          <p class="step-title" id="qr-title">Prends le QR code en photo</p>
+          <p class="muted">Ou choisis une capture d'écran.</p>
+          <label class="file-pick">
+            <input type="file" id="qr-file" accept="image/*" aria-labelledby="qr-title" />
+            <span id="qr-file-name">Choisir une photo</span>
+          </label>
+          <details class="qr-manual">
+            <summary>Je ne peux pas prendre de photo</summary>
+            <label for="qr-text" class="muted">Contenu du QR code (texte qui commence par « { »)</label>
+            <textarea id="qr-text" rows="3" spellcheck="false" autocomplete="off"></textarea>
+          </details>
+        </li>
+        <li>
+          <label class="step-title" for="pin">Entre ton code à 4 chiffres</label>
+          <input type="text" id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" />
+        </li>
+      </ol>
+      ${demo}
+      <div class="settings-actions">
+        <p class="save-status" id="login-status" role="status" aria-live="polite"></p>
+        <button type="submit" class="btn">Se connecter</button>
+      </div>
+    </form>`;
+}
+
+/** Réduit la photo avant envoi (les photos d'iPhone font plusieurs Mo). */
+async function imageToDataUrl(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.92);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function bindLogin() {
+  const form = document.getElementById("login-form");
+  const status = document.getElementById("login-status");
+  const file = document.getElementById("qr-file");
+  const button = form.querySelector("button[type=submit]");
+
+  file.addEventListener("change", () => {
+    document.getElementById("qr-file-name").textContent = file.files[0] ? file.files[0].name : "Choisir une photo";
+  });
+  form.addEventListener("input", () => setStatus(status, ""));
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pin = form.querySelector("#pin").value.trim();
+    const qrText = form.querySelector("#qr-text").value.trim();
+    if (!file.files[0] && !qrText) return setStatus(status, "Ajoute une photo du QR code", false);
+    if (!/^\d{4}$/.test(pin)) return setStatus(status, "Le code doit contenir 4 chiffres", false);
+
+    button.disabled = true;
+    setStatus(status, "Connexion à Pronote…", true);
+    status.className = "save-status";
+    try {
+      const payload = { pin };
+      if (file.files[0]) payload.image = await imageToDataUrl(file.files[0]);
+      else payload.qrText = qrText;
+      currentUser = await login(payload);
+      navigateTo("profil");
+    } catch (err) {
+      setStatus(status, err instanceof ApiError ? err.message : "Image illisible", false);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+/* ---------- Footer ---------- */
+
+function footerLink(label, url, missing) {
+  return url
+    ? `<a href="${esc(url)}"${/^https?:/.test(url) ? ' target="_blank" rel="noopener noreferrer"' : ""}>${esc(label)}</a>`
+    : `<span title="${esc(missing)}">${esc(label)}</span>`;
+}
+
+function renderFooter() {
+  const sep = `<span class="sep" aria-hidden="true">·</span>`;
+  document.getElementById("footer").innerHTML = [
+    footerLink(APP_CONFIG.name, APP_CONFIG.aboutUrl, "Page explicative à venir"),
+    footerLink(APP_CONFIG.mainSiteUrl.replace(/^https?:\/\//, ""), APP_CONFIG.mainSiteUrl, ""),
+    footerLink("GitHub", APP_CONFIG.githubUrl, "Lien GitHub à configurer"),
+  ].join(sep);
+}
+
+/* ---------- Navigation ---------- */
+
+let renderToken = 0;
+const BINDERS = { profil: bindProfile, connexion: bindLogin };
+
+async function navigateTo(view, { focus = true, replace = false } = {}) {
+  view = VIEW_ALIASES[view] || view;
+  if (!VIEWS[view]) view = DEFAULT_VIEW;
+  if (!currentUser) view = "connexion";
+  if (location.hash !== `#${view}`) {
+    if (replace) history.replaceState(null, "", `#${view}`);
+    else history.pushState(null, "", `#${view}`);
+  }
+
+  document.body.classList.toggle("logged-out", !currentUser);
+  document.querySelectorAll(".rail-btn").forEach((btn) => {
+    if (btn.dataset.view === view) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
+  });
+  document.title = `${VIEWS[view].title} — ${APP_CONFIG.name}`;
+
+  const token = ++renderToken;
+  refreshData();
+  let html;
+  try {
+    html = await VIEWS[view].render();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {   // session expirée
+      currentUser = null;
+      return navigateTo("connexion", { replace: true });
+    }
+    html = `<h1 class="view-title" tabindex="-1">${esc(VIEWS[view].title)}</h1>
+      <div class="card"><p class="empty">${esc(e.message || "Erreur inattendue")}</p></div>`;
+  }
+  if (token !== renderToken) return;          // une navigation plus récente a eu lieu
+
+  window.scrollTo(0, 0);
+  PixelReveal.clear();
+  viewEl.innerHTML = html;
+  if (BINDERS[view] && viewEl.querySelector("form, button")) BINDERS[view]();
+  PixelReveal.watch(viewEl.querySelectorAll("[data-px]"));
+
+  if (focus) {
+    const heading = viewEl.querySelector("h1");
+    heading.setAttribute("tabindex", "-1");
+    heading.focus({ preventScroll: true });
+  }
+}
+
+/* liens internes : menu et boutons marqués data-nav */
+document.addEventListener("click", (e) => {
+  const link = e.target.closest("[data-view], [data-nav]");
+  if (!link) return;
+  e.preventDefault();
+  navigateTo(link.dataset.view || link.dataset.nav);
+});
+
+addEventListener("popstate", () => navigateTo(location.hash.slice(1), { focus: false }));
+
+async function start() {
+  renderFooter();
+  try {
+    [serverInfo, currentUser] = await Promise.all([getServerInfo(), getCurrentUser()]);
+  } catch {
+    viewEl.innerHTML = `<div class="card"><p class="empty">Le serveur SyncP ne répond pas. Réessaie dans un instant.</p></div>`;
+    return;
+  }
+  navigateTo(location.hash.slice(1) || DEFAULT_VIEW, { focus: false, replace: true });
+}
+
+start();

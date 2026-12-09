@@ -1,0 +1,225 @@
+import datetime as dt
+import json
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest.mock import patch
+
+from syncp.db import Database
+from syncp.engine import TZ
+from syncp.pronote import AuthExpired, DemoProvider, LoginError, check_pronote_url, check_qr
+from syncp.secrets_box import SecretBox
+from syncp.server import App, make_server
+from syncp.sync import Syncer
+
+WEB = Path(__file__).resolve().parent.parent / "web"
+T = dt.datetime(2026, 11, 23, 7, tzinfo=TZ)
+
+
+class Client:
+    """Petit navigateur : garde le cookie et envoie l'Origin du site."""
+
+    def __init__(self, base):
+        self.base, self.cookie = base, None
+
+    def request(self, path, body=None, origin=True):
+        headers = {}
+        if self.cookie:
+            headers["Cookie"] = self.cookie
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+            if origin:
+                headers["Origin"] = self.base
+        req = urllib.request.Request(self.base + path, data=data, headers=headers)
+        try:
+            with urllib.request.urlopen(req) as r:
+                status, raw, h = r.status, r.read(), r.headers
+        except urllib.error.HTTPError as e:
+            status, raw, h = e.code, e.read(), e.headers
+        set_cookie = h.get("Set-Cookie")
+        if set_cookie:
+            self.cookie = set_cookie.split(";")[0]
+        ctype = h.get("Content-Type", "")
+        return status, (json.loads(raw) if ctype.startswith("application/json") else raw), h
+
+
+class Server(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        data = Path(self.tmp.name)
+        self.db = Database(data / "db.sqlite")
+        self.box = SecretBox.from_file(data / "secret.key")
+        self.provider = DemoProvider()
+        self.syncer = Syncer(self.db, self.box, self.provider)
+        self.syncer.sync_soon = lambda user_id: None  # synchro lancée à la main dans les tests
+        app = App(self.db, self.box, self.provider, self.syncer, WEB, "http://127.0.0.1")
+        self.server = make_server(app, "127.0.0.1", 0)
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        app.public_url = app.origin = base  # port choisi par le système
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.client = Client(base)
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def login(self, client=None, qr="{}"):
+        return (client or self.client).request("/api/login", {"pin": "0000", "qrText": qr})
+
+    def test_site_served(self):
+        status, body, h = self.client.request("/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"<title>SyncP</title>", body)
+        self.assertIn("default-src 'self'", h["Content-Security-Policy"])
+        self.assertEqual(self.client.request("/../syncp/db.py")[0], 404)
+
+    def test_anonymous_refused(self):
+        self.assertEqual(self.client.request("/api/me")[:2], (200, None))
+        self.assertEqual(self.client.request("/api/logs")[0], 401)
+
+    def test_post_requires_origin(self):
+        status, _, _ = self.client.request("/api/login", {"pin": "0000", "qrText": "{}"}, origin=False)
+        self.assertEqual(status, 403)
+
+    def test_login_wrong_pin(self):
+        status, data, _ = self.client.request("/api/login", {"pin": "1234", "qrText": "{}"})
+        self.assertEqual(status, 400)
+        self.assertIn("0000", data["error"])
+
+    def test_full_flow(self):
+        status, me, _ = self.login()
+        self.assertEqual(status, 200)
+        self.assertEqual(me["name"], "Élève de démonstration")
+        self.assertTrue(me["webcalUrl"].startswith("webcal://"))
+        user_id = self.db.users_to_sync()[0]
+
+        # calendrier vide avant la première synchro, puis rempli
+        path = me["icalUrl"].split("127.0.0.1", 1)[1].split("/", 1)[1]
+        self.assertNotIn(b"BEGIN:VEVENT", self.client.request("/" + path)[1])
+        self.assertTrue(self.syncer.sync_user(user_id, T))
+        self.assertTrue(self.syncer.sync_user(user_id, T + dt.timedelta(minutes=1)))
+        status, body, h = self.client.request("/" + path)
+        self.assertEqual(status, 200)
+        self.assertIn("text/calendar", h["Content-Type"])
+        self.assertIn(b"BEGIN:VEVENT", body)
+
+        status, logs, _ = self.client.request("/api/logs")
+        types = [l["type"] for l in logs]
+        self.assertEqual(types.count("sync_success"), 2)
+        self.assertIn("course_change", types)  # la démo modifie un cours à la 2e synchro
+
+        # le même compte Pronote retrouve le même lien
+        other = Client(self.client.base)
+        self.assertEqual(self.login(other)[1]["icalUrl"], me["icalUrl"])
+
+        # nouveau lien : l'ancien ne marche plus
+        status, me2, _ = self.client.request("/api/ical/rotate", {})
+        self.assertNotEqual(me2["icalUrl"], me["icalUrl"])
+        self.assertEqual(self.client.request("/" + path)[0], 404)
+
+        # déconnexion puis suppression
+        self.assertEqual(self.client.request("/api/logout", {})[0], 200)
+        self.assertIsNone(self.client.request("/api/me")[1])
+        self.assertEqual(other.request("/api/account/delete", {})[0], 200)
+        self.assertIsNone(self.db.user(user_id))
+
+    def test_users_isolated(self):
+        a, b = Client(self.client.base), Client(self.client.base)
+        me_a = self.login(a, '{"x":1}')[1]
+        me_b = self.login(b, '{"x":2}')[1]
+        self.assertNotEqual(me_a["icalUrl"], me_b["icalUrl"])
+        ids = self.db.users_to_sync()
+        self.syncer.sync_user(ids[0], T)
+        self.assertEqual(len(a.request("/api/logs")[1]), 1)
+        self.assertEqual(b.request("/api/logs")[1], [])
+
+    def test_rate_limit(self):
+        for _ in range(10):
+            self.client.request("/api/login", {"pin": "1234", "qrText": "{}"})
+        self.assertEqual(self.client.request("/api/login", {"pin": "0000", "qrText": "{}"})[0], 429)
+
+    def test_expired_pronote_session(self):
+        self.login()
+        user_id = self.db.users_to_sync()[0]
+        with patch.object(self.provider, "fetch", side_effect=AuthExpired()):
+            self.assertFalse(self.syncer.sync_user(user_id, T))
+        self.assertTrue(self.client.request("/api/me")[1]["needsLogin"])
+        self.assertEqual(self.db.users_to_sync(), [])
+        self.login()  # reconnexion
+        self.assertEqual(self.db.users_to_sync(), [user_id])
+
+    def test_pronote_failure_keeps_courses(self):
+        self.login()
+        user_id = self.db.users_to_sync()[0]
+        self.syncer.sync_user(user_id, T)
+        before = self.db.state(user_id)
+        with patch.object(self.provider, "fetch", side_effect=OSError()):
+            self.assertFalse(self.syncer.sync_user(user_id, T))
+        self.assertEqual(self.db.state(user_id), before)
+        self.assertEqual(self.client.request("/api/logs")[1][0]["type"], "sync_error")
+
+    def test_creds_encrypted(self):
+        self.login()
+        raw = self.db.user(self.db.users_to_sync()[0])["creds"]
+        self.assertNotIn(b"demo", raw)
+
+
+class Validation(unittest.TestCase):
+    QR = {"login": "ab12", "jeton": "cd34", "url": "https://0123456a.index-education.net/pronote/eleve.html"}
+
+    def test_private_or_foreign_hosts_refused(self):
+        for url in ("http://0123456a.index-education.net/pronote/", "https://127.0.0.1/pronote/",
+                    "https://evil.example/pronote/", "https://index-education.net.evil.example/",
+                    "https://user:pw@0123456a.index-education.net/"):
+            with self.assertRaises(LoginError, msg=url):
+                check_pronote_url(url, ["index-education.net"])
+
+    def test_resolving_to_private_ip_refused(self):
+        with patch("socket.getaddrinfo", return_value=[(0, 0, 0, "", ("192.168.1.10", 443))]):
+            with self.assertRaises(LoginError):
+                check_pronote_url(self.QR["url"], ["index-education.net"])
+
+    def test_valid_qr(self):
+        with patch("socket.getaddrinfo", return_value=[(0, 0, 0, "", ("93.184.216.34", 443))]):
+            self.assertEqual(check_qr(self.QR, "1234", ["index-education.net"]), "0123456a.index-education.net")
+            with self.assertRaises(LoginError):
+                check_qr(self.QR, "12a4", ["index-education.net"])
+            with self.assertRaises(LoginError):
+                check_qr({**self.QR, "jeton": "not-hex"}, "1234", ["index-education.net"])
+
+
+
+class QrImage(unittest.TestCase):
+    def test_photo_decoded(self):
+        import io
+        import zxingcpp
+        from PIL import Image
+        from syncp.pronote import decode_qr_image
+
+        content = json.dumps(Validation.QR)
+        img = Image.fromarray(zxingcpp.create_barcode(content, zxingcpp.BarcodeFormat.QRCode).to_image(scale=8))
+        img = img.convert("RGB").rotate(90, expand=True)  # photo tournée
+        buf = io.BytesIO()
+        img.save(buf, "JPEG")
+        self.assertEqual(decode_qr_image(buf.getvalue()), Validation.QR)
+
+    def test_bad_images(self):
+        from syncp.pronote import decode_qr_image
+        with self.assertRaises(LoginError):
+            decode_qr_image(b"not an image")
+        import io
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGB", (200, 200), "white").save(buf, "PNG")
+        with self.assertRaises(LoginError):
+            decode_qr_image(buf.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

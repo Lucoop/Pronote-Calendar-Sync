@@ -1,2 +1,0 @@
--- Obsolete draft. Do not execute. Use migrations/001_cloud_auth.sql.
--- If the previous draft was already applied, stop and review the existing schema first.

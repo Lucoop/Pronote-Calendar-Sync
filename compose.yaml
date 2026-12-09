@@ -1,0 +1,42 @@
+# SyncP sur l'ordinateur de la maison.
+#   docker compose up -d --build
+# Le site écoute sur 127.0.0.1:8080 ; Cloudflare Tunnel le publie sur PUBLIC_URL.
+services:
+  syncp:
+    build: .
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      DATA_DIR: /data
+      HOST: 0.0.0.0
+      PORT: "8080"
+      PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}"
+      TRUST_PROXY: "1"
+      DEMO: "${DEMO:-0}"
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    read_only: true
+    tmpfs: [ /tmp ]
+    cap_drop: [ ALL ]
+    security_opt: [ no-new-privileges:true ]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # Tunnel Cloudflare (gratuit) : seulement si TUNNEL_TOKEN est rempli dans .env.
+  #   docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [ tunnel ]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}"
+    depends_on: [ syncp ]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ ALL ]
+    security_opt: [ no-new-privileges:true ]
