@@ -12,8 +12,7 @@ const APP_CONFIG = {
   aboutUrl: "",
   // Site principal.
   mainSiteUrl: "https://todomika.fr",
-  // Dépôt GitHub : laisser vide tant que le dépôt n'est pas public.
-  githubUrl: "",
+  githubUrl: "https://github.com/Lucoop/Pronote-Calendar-Sync",
   storageKey: "syncp:settings",
   legacyStorageKey: "pronote-cloud:settings",   // ancien nom, relu une fois
 };

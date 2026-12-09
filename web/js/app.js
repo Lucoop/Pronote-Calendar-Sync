@@ -98,7 +98,7 @@ async function renderHome() {
       <p class="status ${sync.ok ? "is-success" : "is-error"}">
         <span class="status-dot" aria-hidden="true"></span>
         ${sync.ok ? "Réussie" : "Échec"}
-        ${sync.detail ? `<span class="status-detail">· ${esc(sync.detail)}</span>` : ""}
+        ${!sync.ok && sync.detail ? `<span class="status-detail">· ${esc(sync.detail)}</span>` : ""}
       </p>`
     : `<p class="empty">Aucune synchronisation pour l'instant : la première est en cours.</p>`;
 
@@ -347,7 +347,7 @@ function bindProfile() {
 
 async function renderLogin() {
   const demo = serverInfo.demo
-    ? `<p class="note">Mode démo : ouvre « Je ne peux pas prendre de photo », écris <code>{}</code>, puis le code <code>0000</code>.</p>`
+    ? `<p class="note">Mode démo : ouvre « Je n'ai pas d'image », écris <code>{}</code>, puis le code <code>0000</code>.</p>`
     : "";
   return `
     <h1 class="view-title" tabindex="-1">${currentUser ? "Reconnexion à Pronote" : "Connexion"}</h1>
@@ -355,18 +355,18 @@ async function renderLogin() {
     <form class="card login" id="login-form" data-px novalidate>
       <ol class="steps">
         <li>
-          <p class="step-title">Crée un QR code dans Pronote</p>
-          <p class="muted">Sur un ordinateur, connecte-toi à Pronote et clique sur l'icône QR code en haut de la page. Choisis un code à 4 chiffres. Le QR code n'est valable que quelques minutes.</p>
-        </li>
-        <li>
-          <p class="step-title" id="qr-title">Prends le QR code en photo</p>
-          <p class="muted">Ou choisis une capture d'écran.</p>
-          <label class="file-pick">
-            <input type="file" id="qr-file" accept="image/*" aria-labelledby="qr-title" />
-            <span id="qr-file-name">Choisir une photo</span>
-          </label>
+          <p class="step-title" id="qr-title">Récupère ton QR code Pronote</p>
+          <p class="muted">Sur un ordinateur, connecte-toi à Pronote et clique sur l'icône QR code en haut de la page, puis choisis un code à 4 chiffres. Prends le QR code en photo, fais une capture d'écran, ou copie-le et colle-le ici. Il n'est valable que quelques minutes.</p>
+          <div class="qr-actions">
+            <label class="file-pick">
+              <input type="file" id="qr-file" accept="image/*" aria-labelledby="qr-title" />
+              <span>Choisir une photo</span>
+            </label>
+            <button type="button" class="file-pick" id="qr-paste">Coller le QR code</button>
+          </div>
+          <p class="qr-state" id="qr-state" aria-live="polite"></p>
           <details class="qr-manual">
-            <summary>Je ne peux pas prendre de photo</summary>
+            <summary>Je n'ai pas d'image</summary>
             <label for="qr-text" class="muted">Contenu du QR code (texte qui commence par « { »)</label>
             <textarea id="qr-text" rows="3" spellcheck="false" autocomplete="off"></textarea>
           </details>
@@ -377,9 +377,9 @@ async function renderLogin() {
         </li>
       </ol>
       ${demo}
-      <div class="settings-actions">
+      <div class="login-actions">
+        <button type="submit" class="btn" disabled>Se connecter</button>
         <p class="save-status" id="login-status" role="status" aria-live="polite"></p>
-        <button type="submit" class="btn">Se connecter</button>
       </div>
     </form>`;
 }
@@ -409,33 +409,112 @@ function bindLogin() {
   const form = document.getElementById("login-form");
   const status = document.getElementById("login-status");
   const file = document.getElementById("qr-file");
+  const text = document.getElementById("qr-text");
+  const pin = document.getElementById("pin");
+  const qrState = document.getElementById("qr-state");
   const button = form.querySelector("button[type=submit]");
 
+  let image = null;      // photo choisie ou image collée
+  let failed = false;    // une tentative a échoué : attendre une modification
+  let sending = false;
+
+  function update() {
+    const hasQr = Boolean(image) || text.value.trim().startsWith("{");
+    button.disabled = sending || failed || !hasQr || !/^\d{4}$/.test(pin.value.trim());
+  }
+
+  function changed() {
+    failed = false;
+    if (!sending) setStatus(status, "");
+    update();
+  }
+
+  function setImage(blob, label) {
+    image = blob;
+    if (blob) text.value = "";
+    qrState.textContent = blob ? `✓ ${label}` : "";
+    changed();
+  }
+
+  function setText(value) {
+    image = null;
+    file.value = "";
+    text.value = value;
+    text.closest("details").open = true;
+    qrState.textContent = "✓ QR code collé";
+    changed();
+  }
+
   file.addEventListener("change", () => {
-    document.getElementById("qr-file-name").textContent = file.files[0] ? file.files[0].name : "Choisir une photo";
+    if (file.files[0]) setImage(file.files[0], file.files[0].name);
   });
-  form.addEventListener("input", () => setStatus(status, ""));
+
+  /* Bouton « Coller » : lit une image (ou le texte du QR) dans le presse-papiers. */
+  document.getElementById("qr-paste").addEventListener("click", async () => {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) return setImage(await item.getType(type), "QR code collé");
+        if (item.types.includes("text/plain")) {
+          const value = (await (await item.getType("text/plain")).text()).trim();
+          if (value.startsWith("{")) return setText(value);
+        }
+      }
+      setStatus(status, "Aucun QR code dans le presse-papiers : copie d'abord l'image du QR code", false);
+    } catch {
+      setStatus(status, "Ton navigateur ne permet pas ce bouton : utilise Ctrl+V (ou ⌘V)", false);
+    }
+  });
+
+  /* Ctrl+V / ⌘V n'importe où sur la page. */
+  const onPaste = (e) => {
+    if (!document.body.contains(form)) return document.removeEventListener("paste", onPaste);
+    const img = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+    if (img) {
+      e.preventDefault();
+      return setImage(img, "QR code collé");
+    }
+    const value = e.clipboardData.getData("text/plain").trim();
+    if (value.startsWith("{") && e.target !== text) {
+      e.preventDefault();
+      setText(value);
+    }
+  };
+  document.addEventListener("paste", onPaste);
+
+  text.addEventListener("input", () => {
+    if (text.value.trim()) {
+      image = null;
+      file.value = "";
+      qrState.textContent = "";
+    }
+    changed();
+  });
+  pin.addEventListener("input", () => {
+    pin.value = pin.value.replace(/\D/g, "").slice(0, 4);
+    changed();
+  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const pin = form.querySelector("#pin").value.trim();
-    const qrText = form.querySelector("#qr-text").value.trim();
-    if (!file.files[0] && !qrText) return setStatus(status, "Ajoute une photo du QR code", false);
-    if (!/^\d{4}$/.test(pin)) return setStatus(status, "Le code doit contenir 4 chiffres", false);
-
-    button.disabled = true;
-    setStatus(status, "Connexion à Pronote…", true);
+    if (button.disabled) return;
+    sending = true;
+    update();
     status.className = "save-status";
+    status.textContent = "Connexion à Pronote…";
     try {
-      const payload = { pin };
-      if (file.files[0]) payload.image = await imageToDataUrl(file.files[0]);
-      else payload.qrText = qrText;
+      const payload = { pin: pin.value.trim() };
+      if (image) payload.image = await imageToDataUrl(image);
+      else payload.qrText = text.value.trim();
       currentUser = await login(payload);
+      document.removeEventListener("paste", onPaste);
       navigateTo("profil");
     } catch (err) {
+      failed = true;
       setStatus(status, err instanceof ApiError ? err.message : "Image illisible", false);
     } finally {
-      button.disabled = false;
+      sending = false;
+      update();
     }
   });
 }
