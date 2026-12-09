@@ -1,4 +1,4 @@
-"""Point d'entrée : python -m syncp [serve | once | users]
+"""Point d'entrée : python -m syncp [serve | once | users | backup | decrypt-backup]
 
 Variables d'environnement :
   DATA_DIR       dossier des données (base + clé)         défaut : data
@@ -15,6 +15,7 @@ import socket
 import threading
 from pathlib import Path
 
+from .backup import decrypt_backup, make_backup
 from .db import Database
 from .pronote import DemoProvider, PronoteProvider
 from .secrets_box import SecretBox
@@ -27,7 +28,9 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(prog="syncp")
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "once", "users"])
+    parser.add_argument("command", nargs="?", default="serve",
+                        choices=["serve", "once", "users", "backup", "decrypt-backup"])
+    parser.add_argument("files", nargs="*", help="decrypt-backup : SAUVEGARDE.enc SORTIE.sqlite")
     parser.add_argument("--user", type=int, help="once : un seul utilisateur")
     parser.add_argument("--allow-empty", action="store_true",
                         help="once --user N : accepter une semaine réellement vide")
@@ -38,8 +41,21 @@ def main():
     demo = os.getenv("DEMO", "0") == "1"
     data = Path(os.getenv("DATA_DIR", "data"))
     data.mkdir(parents=True, exist_ok=True)
-    db = Database(data / ("demo.sqlite" if demo else "syncp.sqlite"))
+    db_path = data / ("demo.sqlite" if demo else "syncp.sqlite")
     box = SecretBox.from_file(data / "secret.key")
+
+    if args.command == "backup":
+        if not db_path.exists():
+            raise SystemExit("Aucune base à sauvegarder.")
+        print(make_backup(db_path, box, data / "backups"))
+        return
+    if args.command == "decrypt-backup":
+        if len(args.files) != 2:
+            raise SystemExit("Usage : python -m syncp decrypt-backup SAUVEGARDE.enc SORTIE.sqlite")
+        print(decrypt_backup(args.files[0], box, args.files[1]))
+        return
+
+    db = Database(db_path)
     hosts = [h.strip() for h in os.getenv("PRONOTE_HOSTS", "index-education.net").split(",") if h.strip()]
     provider = DemoProvider() if demo else PronoteProvider(hosts)
     syncer = Syncer(db, box, provider)

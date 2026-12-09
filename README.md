@@ -49,7 +49,7 @@ Installation, une fois sur le serveur (dans le dossier du projet) :
 bash deploy/install.sh
 ```
 
-Toutes les 5 minutes, `deploy/update.sh` regarde si `develop/cloud` a de nouveaux commits sur GitHub. Si oui : `git merge --ff-only`, reconstruction des conteneurs, puis vérification que le site répond. Si le site ne répond pas dans la minute, retour automatique à la version précédente. `data/` et `.env` ne sont jamais touchés. Un historique réécrit (push forcé) est refusé.
+Toutes les 5 minutes, `deploy/update.sh` regarde si `develop/cloud` a de nouveaux commits sur GitHub, ou si la version en ligne (`data/.deployed`) n'est pas celle du dossier (après un `git pull` à la main). Si oui : `git merge --ff-only`, reconstruction des conteneurs, puis vérification que le site répond. Si le site ne répond pas dans la minute, retour automatique à la dernière version qui marchait ; la version en échec n'est pas réessayée tant qu'un nouveau commit n'arrive pas. `data/` et `.env` ne sont jamais touchés. Un historique réécrit (push forcé) est refusé.
 
 ```sh
 journalctl -u syncp-update -n 30          # dernières mises à jour
@@ -63,6 +63,30 @@ Commandes utiles :
 docker compose exec syncp python -m syncp users                 # liste des comptes
 docker compose exec syncp python -m syncp once                  # synchro de tout le monde
 docker compose exec syncp python -m syncp once --user 3 --allow-empty   # semaine réellement vide
+```
+
+## Sauvegardes
+
+Chaque nuit à 4 h 15 (`syncp-backup.timer`, installé par `deploy/install.sh`), `deploy/backup.sh` :
+
+1. fait une copie cohérente de la base, **chiffrée** avec `data/secret.key` (`python -m syncp backup`) ;
+2. la copie dans `BACKUP_DIR` (autre disque) et y garde 30 jours ;
+3. si `SUPABASE_URL` et `SUPABASE_SECRET_KEY` sont remplis, l'envoie dans le bucket privé `SUPABASE_BUCKET` : 7 fichiers tournants `syncp-Mon.sqlite.enc` … `syncp-Sun.sqlite.enc`.
+
+Les sauvegardes sont illisibles sans `data/secret.key`, qui n'est **jamais** copiée par le script. Il faut la garder une fois pour toutes à part (gestionnaire de mots de passe) : `base64 data/secret.key`.
+
+```sh
+sudo systemctl start syncp-backup                 # sauvegarder tout de suite
+sudo journalctl -u syncp-backup -n 20             # résultat
+```
+
+Restaurer :
+
+```sh
+docker compose stop syncp
+docker compose run --rm syncp python -m syncp decrypt-backup /data/backups/FICHIER.sqlite.enc /data/restored.sqlite
+# vérifier, puis remplacer data/syncp.sqlite par data/restored.sqlite (supprimer aussi syncp.sqlite-wal et -shm)
+docker compose start syncp
 ```
 
 ## Variables
