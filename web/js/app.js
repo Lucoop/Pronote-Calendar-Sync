@@ -275,8 +275,8 @@ async function renderProfile() {
 
     <h2 class="section-title" id="h-ical">Ton calendrier</h2>
     <section class="card ical" data-px aria-labelledby="h-ical">
-      <p class="muted">Sur ton iPhone, touche le bouton puis « S'abonner ». Ton emploi du temps apparaît dans l'app Calendrier.</p>
-      <a class="btn btn-wide" href="${esc(u.webcalUrl)}">Ajouter au calendrier de l'iPhone</a>
+      <p class="muted">Sur iPhone, touche le bouton puis « S'abonner » : ton emploi du temps apparaît dans l'app Calendrier. Ailleurs (Google Agenda, Mac, Android…), copie le lien et ajoute-le comme abonnement.</p>
+      <a class="btn btn-wide" href="${esc(u.webcalUrl)}">Ajouter à mon calendrier</a>
       <div class="link-row">
         <input type="text" id="ical-url" value="${esc(u.icalUrl)}" readonly aria-label="Lien du calendrier" />
         <button type="button" class="btn btn-secondary" id="copy-ical">Copier</button>
@@ -338,7 +338,7 @@ function bindProfile() {
     try {
       currentUser = await rotateIcal();
       await navigateTo("profil", { replace: true });
-      setStatus(document.getElementById("ical-status"), "Nouveau lien créé : abonne-toi à nouveau sur l'iPhone", true);
+      setStatus(document.getElementById("ical-status"), "Nouveau lien créé : abonne-toi à nouveau dans ton calendrier", true);
     } catch (e) {
       setStatus(icalStatus, e.message, false);
     }
@@ -369,7 +369,7 @@ async function renderLogin() {
     : "";
   return `
     <h1 class="view-title" tabindex="-1">${currentUser ? "Reconnexion à Pronote" : "Connexion"}</h1>
-    <p class="muted intro">Connecte-toi en 2 étapes pour recevoir le lien qui ajoute ton emploi du temps au calendrier de ton iPhone. Pas besoin de ton mot de passe Pronote.</p>
+    <p class="muted intro">Connecte-toi en 2 étapes pour recevoir le lien qui ajoute ton emploi du temps à ton calendrier. Pas besoin de ton mot de passe Pronote.</p>
     <form class="card login" id="login-form" data-px novalidate>
       <ol class="steps">
         <li>

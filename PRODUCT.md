@@ -13,7 +13,7 @@ web
 SyncP donne à chaque élève un lien de calendrier (iCal/webcal) à ajouter en abonnement sur iOS : l'emploi du temps Pronote apparaît dans l'app Calendrier et se met à jour tout seul. Le but est que ce processus soit le plus simple et le plus rapide possible. Réussite : l'élève est abonné en une ou deux minutes et n'a plus besoin de revenir.
 
 ## Positioning
-Pas d'app à installer, pas de mot de passe : connexion par le QR code de Pronote + code à 4 chiffres, puis un seul bouton « Ajouter au calendrier de l'iPhone ». Les changements (cours annulé, salle, remplaçant) se répercutent dans le calendrier natif.
+Pas d'app à installer, pas de mot de passe : connexion par le QR code de Pronote + code à 4 chiffres, puis un seul bouton « Ajouter à mon calendrier » (le lien marche aussi dans Google Agenda et les autres agendas, mais l'iPhone reste la cible). Les changements (cours annulé, salle, remplaçant) se répercutent dans le calendrier natif.
 
 ## Operating Context
 - Connexion : sur un ordinateur, Pronote affiche un QR code ; l'élève le prend en photo, en capture ou le colle, et tape son code.

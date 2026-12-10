@@ -1,6 +1,6 @@
 # SyncP — 0.4.0-dev (branche `develop/cloud`)
 
-Ton emploi du temps Pronote en abonnement calendrier sur iPhone, pour plusieurs élèves.
+Ton emploi du temps Pronote en abonnement calendrier, pour plusieurs élèves. Pensé pour l'iPhone, le lien marche aussi dans Google Agenda et les autres agendas.
 Tout tourne sur un ordinateur de la maison ; aucun service payant.
 
 ## Comment ça marche
