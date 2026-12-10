@@ -723,6 +723,19 @@ code {
   .about-faq details p { padding: 0 var(--s-4) var(--s-4); }
 }
 
+/* ---------- Changement de page : effet slider ---------- */
+/* la page qui entre ou sort ne doit jamais créer de défilement horizontal */
+body { overflow-x: clip; }
+.view-ghost {
+  position: fixed;
+  z-index: 5;
+  margin: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
 /* ---------- Chargement : squelettes ---------- */
 .skeleton { display: flex; flex-direction: column; gap: var(--s-4); }
 .sk {

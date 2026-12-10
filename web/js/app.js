@@ -610,25 +610,59 @@ function renderFooter() {
 
 let renderToken = 0;
 
-/* Transition entre Accueil, Profil et Logs : la nouvelle page arrive du côté
-   où l'on va dans le menu (vers la droite → elle vient de la droite).
-   Court et sans rebond : on change de page souvent. Les pixels suivent,
-   car l'apparition mesure les cartes à chaque image. */
+/* Transition « slider » entre Accueil, Profil et Logs : l'ancienne page part
+   d'un côté pendant que la nouvelle arrive de l'autre, comme des pages posées
+   côte à côte dans l'ordre du menu (vers la droite → la nouvelle vient de la droite).
+   Les pixels suivent la page, car l'apparition mesure les cartes à chaque image. */
 const MENU_ORDER = ["accueil", "profil", "logs"];
+const SLIDE = { duration: 300, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };   // ressort amorti, sans rebond
 let previousView = null;
-let viewAnim = null;
-function slideView(from, to) {
+let slide = null;   // { ghost, anims } de la transition en cours
+
+/** Sens du changement de menu : +1 vers la droite, -1 vers la gauche, 0 sinon. */
+function menuDirection(from, to) {
   const a = MENU_ORDER.indexOf(from), b = MENU_ORDER.indexOf(to);
-  if (a < 0 || b < 0 || a === b) return;          // premier affichage, connexion : pas de glissement
-  viewAnim?.cancel();
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const dx = (b > a ? 1 : -1) * 16;
-  viewAnim = viewEl.animate(
-    reduce
-      ? [{ opacity: 0 }, { opacity: 1 }]
-      : [{ transform: `translateX(${dx}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
-    { duration: reduce ? 150 : 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
-  );
+  return a < 0 || b < 0 || a === b ? 0 : Math.sign(b - a);
+}
+
+/** Copie figée de la page affichée, posée exactement au même endroit. */
+function freezeView() {
+  const r = viewEl.getBoundingClientRect();
+  const ghost = viewEl.cloneNode(true);
+  ghost.removeAttribute("id");
+  ghost.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
+  ghost.classList.add("view-ghost");
+  Object.assign(ghost.style, { top: `${r.top}px`, left: `${r.left}px`, width: `${r.width}px` });
+  document.body.append(ghost);
+  return ghost;
+}
+
+function finishSlide() {
+  if (!slide) return;
+  slide.anims.forEach((a) => a.cancel());
+  slide.ghost.remove();
+  slide = null;
+}
+
+/** À appeler juste avant de remplacer la page : renvoie une fonction qui lance le glissement. */
+function prepareSlide(dir) {
+  finishSlide();                                   // une transition encore en cours se termine net
+  if (!dir || !viewEl.firstElementChild) return () => {};
+  const ghost = freezeView();
+  return () => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dist = dir * Math.min(viewEl.offsetWidth + 24, innerWidth);
+    const anims = reduce
+      ? [ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: "forwards" }),
+         viewEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 })]
+      : [ghost.animate([{ transform: "none" }, { transform: `translateX(${-dist}px)`, opacity: 0.4 }], { ...SLIDE, fill: "forwards" }),
+         viewEl.animate([{ transform: `translateX(${dist}px)` }, { transform: "none" }], SLIDE)];
+    const current = { ghost, anims };
+    slide = current;
+    anims[1].finished.then(() => { if (slide === current) finishSlide(); }, () => {});
+  };
 }
 
 /* Squelettes : la forme exacte de chaque page, affichée pendant le chargement. */
@@ -683,13 +717,16 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
   clearTimeout(skeletonTimer);
   if (token !== renderToken) return;          // une navigation plus récente a eu lieu
 
+  const dir = menuDirection(previousView, view);
+  previousView = view;
   window.scrollTo(0, 0);
+  const startSlide = prepareSlide(dir);
   PixelReveal.clear();
   viewEl.innerHTML = html;
-  slideView(previousView, view);
-  previousView = view;
   if (BINDERS[view] && viewEl.querySelector("form, button")) BINDERS[view]();
-  PixelReveal.watch(viewEl.querySelectorAll("[data-px]"));
+  // pixels : sur le côté, dans le sens du menu ; sinon de haut en bas (défilement)
+  PixelReveal.watch(viewEl.querySelectorAll("[data-px]"), { sideways: dir });
+  startSlide();
 
   if (focus) {
     const heading = viewEl.querySelector("h1");

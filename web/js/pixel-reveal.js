@@ -14,7 +14,10 @@
    Note: this deliberately ignores the OS "reduce motion" setting,
    because the pixel reveal was explicitly requested.
 
-   API:  PixelReveal.watch(elements)   PixelReveal.clear()
+   After a menu change, the elements already on screen sweep sideways in the
+   direction of the change instead (watch(elements, { sideways: ±1 })).
+
+   API:  PixelReveal.watch(elements, { sideways })   PixelReveal.clear()
    ========================================================= */
 
 const PixelReveal = (() => {
@@ -79,8 +82,10 @@ const PixelReveal = (() => {
     const x = [], y = [], a = [], b = [];
     for (let r = 0; r < rows; r++) {
       const rowFrac = r / (rows - 1 || 1);
-      const lead = card.dir > 0 ? rowFrac : 1 - rowFrac;
       for (let c = 0; c < cols; c++) {
+        // ordre d'allumage : lignes (de haut en bas, ou l'inverse) ou colonnes (balayage latéral)
+        const frac = card.axis === "x" ? c / (cols - 1 || 1) : rowFrac;
+        const lead = card.dir > 0 ? frac : 1 - frac;
         const px = padX + c * CELL, py = padY + r * CELL;
         if (outsideRoundedCorner(px + SQ / 2, py + SQ / 2, w, h, radius)) continue;
         x.push(px);
@@ -101,14 +106,16 @@ const PixelReveal = (() => {
     const { p, n, x, y, a, b, dir } = card;
     const ox = rect.left - GLOW, oy = rect.top - GLOW;
 
+    const sideways = card.axis === "x";
     for (let i = 0; i < n; i++) {
-      let alpha = 1, dy = 0;
+      let alpha = 1, dx = 0, dy = 0;
       if (p < 1) {
         const k = a[i] - p;               // > 0 means not lit yet
         if (k > DRIFT) continue;
         if (k > 0) {
           const f = k / DRIFT;
-          dy = -dir * Math.round(f * DRIFT_STEPS) * CELL;
+          const step = -dir * Math.round(f * DRIFT_STEPS) * CELL;
+          if (sideways) dx = step; else dy = step;
           alpha = 1 - f;
           if (Math.random() < 0.15) continue;   // flicker
         }
@@ -116,7 +123,7 @@ const PixelReveal = (() => {
         continue;
       }
       ctx.globalAlpha = alpha;
-      ctx.drawImage(sprite, ox + x[i], oy + y[i] + dy, SPRITE, SPRITE);
+      ctx.drawImage(sprite, ox + x[i] + dx, oy + y[i] + dy, SPRITE, SPRITE);
     }
   }
 
@@ -175,7 +182,8 @@ const PixelReveal = (() => {
       hits.forEach((e, k) => {
         const card = cards.find((c) => c.el === e.target);
         if (!card) return;
-        card.dir = scrollDir;
+        if (card.sideways) { card.axis = "x"; card.dir = card.sideways; }
+        else { card.axis = "y"; card.dir = scrollDir; }
         card.started = true;
         card.p = -k * STAGGER;
         card.w = 0;                       // rebuild grid for this direction
@@ -186,10 +194,14 @@ const PixelReveal = (() => {
     { rootMargin: "-4% 0px -4% 0px", threshold: [0, 0.25] }
   );
 
-  function watch(elements) {
+  /* sideways : +1 (vers la droite) ou -1 après un changement de menu.
+     Seuls les éléments déjà à l'écran balaient sur le côté ; ceux qu'on
+     découvre ensuite en faisant défiler suivent le défilement. */
+  function watch(elements, { sideways = 0 } = {}) {
     for (const el of elements) {
       el.classList.add(HIDDEN);
-      cards.push({ el, started: false, dir: 1, p: 0, w: 0, h: 0, n: 0 });
+      const onScreen = sideways && el.getBoundingClientRect().top < innerHeight;
+      cards.push({ el, started: false, dir: 1, axis: "y", sideways: onScreen ? sideways : 0, p: 0, w: 0, h: 0, n: 0 });
       io.observe(el);
     }
   }
