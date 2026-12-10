@@ -98,8 +98,8 @@ async function renderHome() {
       <p class="status ${sync.ok ? "is-success" : "is-error"}">
         <span class="status-dot" aria-hidden="true"></span>
         ${sync.ok ? "Réussie" : "Échec"}
-        ${!sync.ok && sync.detail ? `<span class="status-detail">· ${esc(sync.detail)}</span>` : ""}
-      </p>`
+      </p>
+      ${!sync.ok && sync.detail ? `<p class="status-detail">${esc(sync.detail)}</p>` : ""}`
     : `<p class="empty">Aucune synchronisation pour l'instant : la première est en cours.</p>`;
 
   const changeBlock = change
@@ -233,7 +233,9 @@ function renderLogEntry(log) {
   let summary = log.summary;
   let detail = esc(log.detail || "");
   if (log.type === "course_change" && log.change) {
-    detail = `${esc(log.change.before)} → ${esc(log.change.after)} · cours du ${esc(formatDateTime(log.change.courseAt))}`;
+    const { before, after } = log.change;   // « — » : salle ou enseignant non indiqué
+    const diff = before === "—" ? esc(after) : `${esc(before)} → ${after === "—" ? "non indiqué" : esc(after)}`;
+    detail = `${diff} · cours du ${esc(formatDateTime(log.change.courseAt))}`;
   } else if (log.count > 1) {
     summary = `${log.count} synchronisations réussies`;
     detail = `De ${esc(formatTime(log.firstAt))} à ${esc(formatTime(log.at))}`;
@@ -386,17 +388,17 @@ async function renderLogin() {
           <details class="qr-manual">
             <summary>Je n'ai pas d'image</summary>
             <label for="qr-text" class="muted">Contenu du QR code (texte qui commence par « { »)</label>
-            <textarea id="qr-text" rows="3" spellcheck="false" autocomplete="off"></textarea>
+            <textarea id="qr-text" rows="3" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off"></textarea>
           </details>
         </li>
         <li>
           <label class="step-title" for="pin">Entre ton code à 4 chiffres</label>
-          <input type="text" id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" />
+          <input type="text" id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="go" />
         </li>
         <li id="mfa-step" hidden>
           <label class="step-title" for="account-pin">Entre ton code personnel Pronote</label>
           <p class="muted">Ton compte a la double authentification. Ce code sert une seule fois, à enregistrer SyncP comme appareil de confiance : il n'est pas conservé.</p>
-          <input type="password" id="account-pin" class="pin" inputmode="numeric" maxlength="16" autocomplete="off" />
+          <input type="password" id="account-pin" class="pin" inputmode="numeric" maxlength="16" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="go" />
         </li>
       </ol>
       ${demo}

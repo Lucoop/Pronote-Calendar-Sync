@@ -92,7 +92,7 @@ class Syncer:
                                  summary=f"{c['subject']} — {c['kind'].lower()}", change=c))
         n = len(active(events))
         logs.append(dict(at=stamp, type="sync_success", summary="Synchronisation réussie",
-                         detail=f"{n} cours récupérés en {time.monotonic() - started:.1f} s".replace(".", ",")))
+                         detail=f"{n} cours récupéré{'s' if n > 1 else ''} en {time.monotonic() - started:.1f} s".replace(".", ",")))
         self.db.save_state(user_id, state, logs)
         log.info("Synchro utilisateur=%s OK cours=%d modifications=%d", user_id, n, len(logs) - 1)
         return True
