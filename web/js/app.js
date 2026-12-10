@@ -73,7 +73,6 @@ const ICONS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   cross: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   change: '<path d="M4 8h13l-3.5-3.5"/><path d="M20 16H7l3.5 3.5"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.6 3.6-6 8-6s8 2.4 8 6"/>',
 };
 
 function icon(name, cls = "icon") {
@@ -268,11 +267,8 @@ async function renderProfile() {
     <h1 class="view-title" tabindex="-1">Profil</h1>
     ${reloginBanner()}
     <section class="card profile" data-px aria-label="Compte connecté">
-      <span class="avatar" aria-hidden="true">${icon("user", "icon icon-lg")}</span>
-      <div>
-        <p class="profile-name">${esc(u.name)}</p>
-        <p class="muted">${esc(u.detail)}</p>
-      </div>
+      <p class="profile-name">${esc(u.name)}</p>
+      ${u.detail ? `<p class="muted">${esc(u.detail)}</p>` : ""}
     </section>
 
     <h2 class="section-title" id="h-ical">Ton calendrier</h2>

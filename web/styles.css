@@ -338,20 +338,6 @@ select:disabled { opacity: 0.5; }
 .log-detail { font-size: 13px; color: var(--text-2); margin-top: 2px; }
 
 /* ---------- Profil ---------- */
-.profile {
-  display: flex;
-  align-items: center;
-  gap: var(--s-4);
-}
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 48px; height: 48px;
-  flex-shrink: 0;   /* reste rond même à côté d'un nom long */
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  color: var(--text-2);
-}
 .profile-name { font-weight: 600; font-size: 17px; }
 
 /* ---------- Icônes ---------- */
@@ -363,7 +349,6 @@ select:disabled { opacity: 0.5; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.icon-lg { width: 24px; height: 24px; }
 
 /* ---------- Barre de navigation (droite ; en haut sur mobile) ---------- */
 .rail {
