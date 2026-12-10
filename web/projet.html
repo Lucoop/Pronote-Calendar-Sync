@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="SyncP met ton emploi du temps Pronote dans le calendrier de ton iPhone, et le garde à jour tout seul." />
+  <title>Le projet — SyncP</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="about-page">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  <header class="about-bar">
+    <a class="about-brand" href="/">SyncP</a>
+    <a class="btn" href="/#connexion">Ouvrir SyncP</a>
+  </header>
+
+  <main id="contenu" class="about" tabindex="-1">
+
+    <section class="about-hero" data-px>
+      <p class="card-label">Le projet</p>
+      <h1>Ton emploi du temps Pronote, dans le calendrier de ton iPhone.</h1>
+      <p class="about-lead">
+        SyncP te donne un lien de calendrier. Tu t'y abonnes une fois,
+        et tes cours apparaissent dans l'app Calendrier, à côté du reste.
+        Quand un cours est annulé ou change de salle, ton calendrier suit.
+      </p>
+      <div class="about-cta">
+        <a class="btn" href="/#connexion">Commencer</a>
+        <a class="btn btn-secondary" href="#comment">Comment ça marche</a>
+      </div>
+    </section>
+
+    <section id="comment" class="about-section">
+      <h2 class="section-title">Comment ça marche</h2>
+      <ol class="about-steps">
+        <li class="card" data-px>
+          <span class="about-step-n" aria-hidden="true">1</span>
+          <div>
+            <h3>Connecte-toi avec Pronote</h3>
+            <p class="muted">
+              Sur un ordinateur, ouvre Pronote, clique sur l'icône QR code et choisis
+              un code à 4 chiffres. Prends le QR code en photo (ou fais une capture),
+              donne-la à SyncP avec le même code.
+              Pas de mot de passe à taper.
+            </p>
+          </div>
+        </li>
+        <li class="card" data-px>
+          <span class="about-step-n" aria-hidden="true">2</span>
+          <div>
+            <h3>Abonne-toi au calendrier</h3>
+            <p class="muted">
+              Dans ton profil, touche « Ajouter au calendrier de l'iPhone ». L'iPhone propose
+              de s'abonner : accepte, c'est fait.
+            </p>
+          </div>
+        </li>
+        <li class="card" data-px>
+          <span class="about-step-n" aria-hidden="true">3</span>
+          <div>
+            <h3>C'est tout</h3>
+            <p class="muted">
+              SyncP relit ton emploi du temps toutes les heures pendant la journée de
+              cours, et tient à jour la semaine en cours et la suivante.
+            </p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="about-section">
+      <h2 class="section-title">Ce que tu y trouves</h2>
+      <div class="about-grid">
+        <div class="card" data-px>
+          <h3>Tes cours</h3>
+          <p class="muted">Matière, salle et professeur, aux bons horaires, sur deux semaines.</p>
+        </div>
+        <div class="card" data-px>
+          <h3>Les changements</h3>
+          <p class="muted">Cours annulé, rétabli, déplacé, nouvelle salle ou remplaçant : le calendrier se corrige.</p>
+        </div>
+        <div class="card" data-px>
+          <h3>Un journal</h3>
+          <p class="muted">Sur le site, la liste de ce qui a changé et de chaque synchronisation, sur 30 jours.</p>
+        </div>
+        <div class="card" data-px>
+          <h3>Partout</h3>
+          <p class="muted">Le lien est un calendrier standard (.ics) : il marche aussi sur Mac, et dans la plupart des agendas qui acceptent un abonnement.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-section">
+      <h2 class="section-title">Tes données</h2>
+      <div class="card about-list" data-px>
+        <ul>
+          <li><strong>Aucun mot de passe enregistré.</strong> SyncP garde seulement le jeton de reconnexion que donne Pronote, chiffré (AES-256).</li>
+          <li><strong>Un lien privé.</strong> Ton lien de calendrier est long et impossible à deviner. S'il a fuité, change-le depuis ton profil : l'ancien cesse aussitôt de marcher.</li>
+          <li><strong>Rien de plus que nécessaire.</strong> Ton nom, ton établissement et ton emploi du temps des deux semaines à venir. Pas de notes, pas de messages, pas de publicité.</li>
+          <li><strong>Tu pars quand tu veux.</strong> « Supprimer mon compte » efface tout de suite tes informations du serveur. Elles disparaissent aussi des sauvegardes chiffrées au bout de 30 jours au plus.</li>
+          <li><strong>Sauvegardes chiffrées.</strong> Une copie de secours est faite chaque nuit, chiffrée : sans la clé du serveur, elle est illisible.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="about-section">
+      <h2 class="section-title">Bon à savoir</h2>
+      <div class="card about-faq" data-px>
+        <details>
+          <summary>Mon calendrier ne se met pas à jour tout de suite</summary>
+          <p class="muted">
+            C'est l'iPhone qui décide quand relire un calendrier auquel tu es abonné,
+            pas SyncP. En général c'est rapide, mais ça peut prendre un moment.
+          </p>
+        </details>
+        <details>
+          <summary>On me demande de me reconnecter</summary>
+          <p class="muted">
+            Pronote invalide parfois les connexions. SyncP te le signale sur l'accueil :
+            refais simplement la connexion avec un nouveau QR code. Ton lien de
+            calendrier ne change pas.
+          </p>
+        </details>
+        <details>
+          <summary>Mon compte Pronote demande un code de confirmation</summary>
+          <p class="muted">
+            La double authentification de Pronote n'est pas encore prise en charge.
+            C'est la prochaine grosse étape du projet.
+          </p>
+        </details>
+        <details>
+          <summary>C'est payant ?</summary>
+          <p class="muted">
+            Non. SyncP est un projet personnel, gratuit et open source : tout le code est
+            sur GitHub.
+          </p>
+        </details>
+        <details>
+          <summary>SyncP est lié à Pronote ?</summary>
+          <p class="muted">
+            Non, c'est un projet indépendant, sans lien avec Index Éducation.
+            Il lit ton emploi du temps comme le fait l'app Pronote, avec ton accord.
+          </p>
+        </details>
+      </div>
+    </section>
+
+    <section class="about-end" data-px>
+      <h2>Prêt ?</h2>
+      <p class="muted">Il te faut Pronote ouvert sur un ordinateur, ton iPhone et deux minutes.</p>
+      <a class="btn" href="/#connexion">Commencer</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a href="/">SyncP</a>
+    <span class="sep" aria-hidden="true">·</span>
+    <a href="https://todomika.fr" target="_blank" rel="noopener noreferrer">todomika.fr</a>
+    <span class="sep" aria-hidden="true">·</span>
+    <a href="https://github.com/Lucoop/Pronote-Calendar-Sync" target="_blank" rel="noopener noreferrer">GitHub</a>
+  </footer>
+
+  <script src="js/pixel-reveal.js"></script>
+  <script src="js/projet.js"></script>
+</body>
+</html>

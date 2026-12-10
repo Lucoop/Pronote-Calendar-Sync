@@ -8,8 +8,8 @@
 const APP_CONFIG = {
   name: "SyncP",
   version: "v0.4.0",
-  // Page explicative du projet (à créer) : laisser vide tant qu'elle n'existe pas.
-  aboutUrl: "",
+  // Page explicative du projet (web/projet.html).
+  aboutUrl: "/projet.html",
   // Site principal.
   mainSiteUrl: "https://todomika.fr",
   githubUrl: "https://github.com/Lucoop/Pronote-Calendar-Sync",
