@@ -1,7 +1,7 @@
 """Exporte la page explicative pour todomika.fr/projects/syncp/.
 
 La page est écrite une seule fois, dans web/projet.html. Ce script en fait
-une copie autonome (page + CSS + JS) dont les liens pointent vers le site
+une copie autonome (page + CSS + JS + icônes) dont les liens pointent vers le site
 SyncP en ligne, prête à être envoyée par FTP sur l'hébergement OVH :
 
     python deploy/export-projet.py            -> dist/projects/syncp/
@@ -34,7 +34,8 @@ def main():
         shutil.rmtree(OUT)
     (OUT / "js").mkdir(parents=True)
     (OUT / "index.html").write_text(html, encoding="utf-8")
-    for f in ("styles.css", "js/pixel-reveal.js", "js/projet.js"):
+    for f in ("styles.css", "js/pixel-reveal.js", "js/projet.js",
+              "favicon.ico", "favicon.svg", "apple-touch-icon.png"):
         shutil.copy(WEB / f, OUT / f)
     print(f"Page exportée dans {OUT}")
 
