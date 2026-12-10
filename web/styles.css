@@ -207,7 +207,7 @@ h1[tabindex="-1"]:focus, main:focus { outline: none; }
 .note { font-size: 13px; color: var(--text-2); }
 
 
-.settings { padding: 0; }
+.card.settings { padding: 0; }
 
 .setting {
   display: flex;

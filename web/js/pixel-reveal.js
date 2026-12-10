@@ -1,16 +1,11 @@
 /* =========================================================
-   PixelReveal — apparition des éléments en pixels lumineux
+   PixelReveal — apparition des éléments en pixels lavande
    ---------------------------------------------------------
-   Each watched element is built from a grid of small glowing white
-   squares (with gaps) that switch on in place in a noisy, dithered
-   order, then switch off again to reveal the real element.
-
-   - An element plays the reveal the first time it scrolls into view,
-     then stays visible.
-   - Direction follows the scroll: scrolling down builds top -> bottom,
-     scrolling up builds bottom -> top.
-   - Hitting the very top or bottom of the page resets every element
-     that is off screen at that moment, so they reveal again next time.
+   Each watched element is built from a grid of small lavender squares
+   (with gaps) that switch on in a noisy order, then switch off again to
+   reveal the real element.
+   Discreet version: short, no glow, and each element plays only once
+   per page view. Direction follows the scroll.
 
    Progress per element runs 0 -> 2:
      0..1  squares switch ON until the shape is a solid grid of light
@@ -25,9 +20,9 @@
 const PixelReveal = (() => {
   const CELL = 8;              // grid pitch (CSS px)
   const SQ = 6;                // square size -> 2px gap between squares
-  const GLOW = 6;              // glow radius around each square
+  const GLOW = 0;              // no halo: discreet version
   const P_MAX = 2;
-  const BUILD_TIME = 1;        // seconds for one reveal
+  const BUILD_TIME = 0.55;     // seconds for one reveal (short, discreet)
   const DRIFT = 0.1;           // progress window where a square steps into place
   const DRIFT_STEPS = 1;       // how many grid cells it steps
   const ORDER = 0.55;          // 1 = strict sweep, 0 = pure random noise
@@ -61,11 +56,7 @@ const PixelReveal = (() => {
   {
     const s = sprite.getContext("2d");
     s.scale(2, 2);
-    s.shadowColor = "rgba(255,255,255,0.9)";
-    s.shadowBlur = GLOW;
-    s.fillStyle = "#fff";
-    s.fillRect(GLOW, GLOW, SQ, SQ);
-    s.shadowBlur = 0;
+    s.fillStyle = "rgba(165, 164, 255, 0.5)";   /* lavande, sans halo */
     s.fillRect(GLOW, GLOW, SQ, SQ);
   }
 
@@ -164,33 +155,16 @@ const PixelReveal = (() => {
     }
   }
 
-  /* ---------- Scroll direction & edge reset ---------- */
-  let scrollDir = 1, lastY = scrollY, atEdge = false;
+  /* ---------- Scroll direction ---------- */
+  let scrollDir = 1, lastY = scrollY;
 
   function onScroll() {
     const y = scrollY;
     if (y > lastY) scrollDir = 1;
     else if (y < lastY) scrollDir = -1;
     lastY = y;
-
-    const max = document.documentElement.scrollHeight - innerHeight;
-    const edge = max > 0 && (y <= 0 || y >= max - 1);
-    if (edge && !atEdge) resetOffscreen();
-    atEdge = edge;
   }
   addEventListener("scroll", onScroll, { passive: true });
-
-  function resetOffscreen() {
-    for (const card of cards) {
-      if (!card.started) continue;
-      const r = card.el.getBoundingClientRect();
-      if (r.bottom > 0 && r.top < innerHeight) continue;   // on screen: keep
-      card.started = false;
-      card.p = 0;
-      card.el.classList.add(HIDDEN);
-      io.observe(card.el);
-    }
-  }
 
   /* ---------- Trigger ---------- */
   const io = new IntersectionObserver(
@@ -226,7 +200,6 @@ const PixelReveal = (() => {
     cards = [];
     scrollDir = 1;
     lastY = scrollY;
-    atEdge = false;
     ctx.clearRect(0, 0, W, H);
   }
 
