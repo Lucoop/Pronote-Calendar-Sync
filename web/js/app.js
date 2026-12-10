@@ -73,6 +73,7 @@ const ICONS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   cross: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   change: '<path d="M4 8h13l-3.5-3.5"/><path d="M20 16H7l3.5 3.5"/>',
+  sync: '<path d="M20 12a8 8 0 01-14.3 4.9M4 12a8 8 0 0114.3-4.9"/><path d="M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2"/>',
 };
 
 function icon(name, cls = "icon") {
@@ -121,16 +122,16 @@ async function renderHome() {
   // Pas d'étiquette au-dessus des cartes : le contenu dit lui-même de quoi il s'agit.
   const syncCard = sync
     ? `
-    <section class="card hero" data-px aria-label="Dernière synchronisation">
-      <p class="hero-status ${sync.ok ? "is-success" : "is-error"}">
-        <span class="status-dot" aria-hidden="true"></span>${sync.ok ? "À jour" : "Échec"}
-      </p>
+    <section class="card hero ${sync.ok ? "is-success" : "is-error"}" data-px aria-label="Dernière synchronisation">
+      <span class="hero-ring" aria-hidden="true">${icon(sync.ok ? "check" : "cross", "hero-icon")}</span>
+      <p class="hero-status">${sync.ok ? "À jour" : "Échec"}</p>
       <p class="muted">${esc(syncWhen(sync.at))}</p>
       ${!sync.ok && sync.detail ? `<p class="status-detail">${esc(sync.detail)}</p>` : ""}
     </section>`
     : `
     <section class="card hero" data-px aria-label="Dernière synchronisation">
-      <p class="hero-status"><span class="status-dot is-pending" aria-hidden="true"></span>Première synchro…</p>
+      <span class="hero-ring" aria-hidden="true">${icon("sync", "hero-icon")}</span>
+      <p class="hero-status">Première synchro…</p>
       <p class="muted">Elle est en cours : reviens dans une minute.</p>
     </section>`;
 
@@ -609,11 +610,32 @@ function renderFooter() {
 
 let renderToken = 0;
 
+/* Transition entre Accueil, Profil et Logs : la nouvelle page arrive du côté
+   où l'on va dans le menu (vers la droite → elle vient de la droite).
+   Court et sans rebond : on change de page souvent. Les pixels suivent,
+   car l'apparition mesure les cartes à chaque image. */
+const MENU_ORDER = ["accueil", "profil", "logs"];
+let previousView = null;
+let viewAnim = null;
+function slideView(from, to) {
+  const a = MENU_ORDER.indexOf(from), b = MENU_ORDER.indexOf(to);
+  if (a < 0 || b < 0 || a === b) return;          // premier affichage, connexion : pas de glissement
+  viewAnim?.cancel();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dx = (b > a ? 1 : -1) * 16;
+  viewAnim = viewEl.animate(
+    reduce
+      ? [{ opacity: 0 }, { opacity: 1 }]
+      : [{ transform: `translateX(${dx}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+    { duration: reduce ? 150 : 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+  );
+}
+
 /* Squelettes : la forme exacte de chaque page, affichée pendant le chargement. */
 const sk = (w, h, extra = "") => `<span class="sk" style="width:${w};height:${h}px${extra}"></span>`;
 const SKELETONS = {
   accueil: `<div class="skeleton" aria-busy="true" aria-label="Chargement">
-    <div class="card">${sk("55%", 38)}${sk("80%", 16, ";margin-top:10px")}</div>
+    <div class="card hero">${sk("72px", 72, ";border-radius:50%;margin-bottom:16px")}${sk("40%", 38)}${sk("75%", 16, ";margin-top:10px")}</div>
     <div class="card">${sk("45%", 24)}${sk("60%", 16, ";margin-top:8px")}${sk("100%", 52, ";margin-top:16px")}</div></div>`,
   profil: `<div class="skeleton" aria-busy="true" aria-label="Chargement">
     ${sk("30%", 28, ";margin-bottom:12px")}
@@ -664,6 +686,8 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
   window.scrollTo(0, 0);
   PixelReveal.clear();
   viewEl.innerHTML = html;
+  slideView(previousView, view);
+  previousView = view;
   if (BINDERS[view] && viewEl.querySelector("form, button")) BINDERS[view]();
   PixelReveal.watch(viewEl.querySelectorAll("[data-px]"));
 
