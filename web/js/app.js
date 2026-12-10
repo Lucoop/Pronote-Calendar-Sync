@@ -629,6 +629,26 @@ document.addEventListener("click", (e) => {
 
 addEventListener("popstate", () => navigateTo(location.hash.slice(1), { focus: false }));
 
+/* Retour sur la page sans rechargement (onglet rouvert, page restaurée par Safari,
+   connexion faite dans un autre onglet) : l'écran affiché peut être périmé.
+   On redemande au serveur qui est connecté, et on ne change d'écran que si ça a changé,
+   pour ne pas effacer un formulaire en cours. */
+let started = false;
+async function recheckSession() {
+  if (!started) return;
+  let user;
+  try { user = await getCurrentUser(); } catch { return; }
+  const wasLoggedIn = Boolean(currentUser);
+  currentUser = user;
+  if (Boolean(user) === wasLoggedIn) return;
+  const view = location.hash.slice(1);
+  navigateTo(user && (!view || view === "connexion") ? DEFAULT_VIEW : view, { focus: false, replace: true });
+}
+addEventListener("pageshow", (e) => { if (e.persisted) recheckSession(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") recheckSession();
+});
+
 async function start() {
   renderFooter();
   try {
@@ -637,6 +657,7 @@ async function start() {
     viewEl.innerHTML = `<div class="card"><p class="empty">Le serveur SyncP ne répond pas. Réessaie dans un instant.</p></div>`;
     return;
   }
+  started = true;
   navigateTo(location.hash.slice(1) || DEFAULT_VIEW, { focus: false, replace: true });
 }
 
