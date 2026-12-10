@@ -8,8 +8,9 @@
 const APP_CONFIG = {
   name: "SyncP",
   version: "v0.4.0",
-  // Page explicative du projet (web/projet.html).
-  aboutUrl: "/projet.html",
+  // Page explicative du projet : web/projet.html, publiée sur todomika.fr
+  // par deploy/export-projet.py.
+  aboutUrl: "https://todomika.fr/projects/syncp/",
   // Site principal.
   mainSiteUrl: "https://todomika.fr",
   githubUrl: "https://github.com/Lucoop/Pronote-Calendar-Sync",

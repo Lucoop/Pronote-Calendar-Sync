@@ -530,7 +530,7 @@ function footerLink(label, url, missing) {
 function renderFooter() {
   const sep = `<span class="sep" aria-hidden="true">·</span>`;
   document.getElementById("footer").innerHTML = [
-    footerLink(APP_CONFIG.name, APP_CONFIG.aboutUrl, "Page explicative à venir"),
+    footerLink(APP_CONFIG.name, APP_CONFIG.aboutUrl, ""),
     footerLink(APP_CONFIG.mainSiteUrl.replace(/^https?:\/\//, ""), APP_CONFIG.mainSiteUrl, ""),
     footerLink("GitHub", APP_CONFIG.githubUrl, "Lien GitHub à configurer"),
   ].join(sep);
