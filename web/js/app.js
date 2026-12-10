@@ -610,6 +610,35 @@ function renderFooter() {
 
 let renderToken = 0;
 
+/* Fond PixelBlast (React Bits, porté sans React) : seulement sur la connexion,
+   pour ne pas faire tourner WebGL en continu sur les pages de tous les jours. */
+let blast = null;
+function syncBackground(on) {
+  const host = document.getElementById("bg-blast");
+  if (on && !blast) {
+    host.classList.add("is-on");
+    blast = PixelBlast.mount(host, {
+      variant: "square",
+      pixelSize: 3,
+      color: "#A5A4FF",          // lavande du site
+      patternScale: 2,
+      patternDensity: 0.9,
+      softness: 0.6,
+      glow: 0.3,
+      twinkle: 0.2,
+      drift: 0.15,
+      speed: 0.4,
+      hoverEffect: "reveal",
+      enableRipples: true,
+      edgeFade: 0.3,
+    });
+  } else if (!on && blast) {
+    blast.destroy();
+    blast = null;
+    host.classList.remove("is-on");
+  }
+}
+
 /* Transition « slider » entre Accueil, Profil et Logs : l'ancienne page part
    d'un côté pendant que la nouvelle arrive de l'autre, comme des pages posées
    côte à côte dans l'ordre du menu (vers la droite → la nouvelle vient de la droite).
@@ -666,7 +695,17 @@ function prepareSlide(dir) {
 }
 
 /* Squelettes : la forme exacte de chaque page, affichée pendant le chargement. */
-const sk = (w, h, extra = "") => `<span class="sk" style="width:${w};height:${h}px${extra}"></span>`;
+/* La CSP du site (style-src 'self') bloque les attributs style="…" : les tailles
+   passent par data-sk et sont appliquées en JS (autorisé) une fois la page insérée. */
+const sk = (w, h, extra = "") => `<span class="sk" data-sk="width:${w};height:${h}px${extra}"></span>`;
+function sizeSkeleton(root) {
+  root.querySelectorAll("[data-sk]").forEach((el) => {
+    for (const decl of el.dataset.sk.split(";")) {
+      const [prop, value] = decl.split(":");
+      if (prop && value) el.style.setProperty(prop.trim(), value.trim());
+    }
+  });
+}
 const SKELETONS = {
   accueil: `<div class="skeleton" aria-busy="true" aria-label="Chargement">
     <div class="card hero">${sk("72px", 72, ";border-radius:50%;margin-bottom:16px")}${sk("40%", 38)}${sk("75%", 16, ";margin-top:10px")}</div>
@@ -691,6 +730,7 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
   }
 
   document.body.classList.toggle("logged-out", !currentUser);
+  syncBackground(view === "connexion");
   document.querySelectorAll(".rail-btn").forEach((btn) => {
     if (btn.dataset.view === view) btn.setAttribute("aria-current", "page");
     else btn.removeAttribute("aria-current");
@@ -701,7 +741,7 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
   refreshData();
   // Si les données tardent, on montre tout de suite la forme de la page.
   const skeletonTimer = SKELETONS[view] && setTimeout(() => {
-    if (token === renderToken) viewEl.innerHTML = SKELETONS[view];
+    if (token === renderToken) { viewEl.innerHTML = SKELETONS[view]; sizeSkeleton(viewEl); }
   }, 150);
   let html;
   try {
