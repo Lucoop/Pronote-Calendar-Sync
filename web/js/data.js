@@ -28,9 +28,10 @@ const DEFAULT_SETTINGS = {
 /* ---------- Appels au serveur ---------- */
 
 class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data) {
     super(message || "Le serveur ne répond pas. Réessaie dans un instant.");
     this.status = status;
+    this.data = data || {};
   }
 }
 
@@ -45,7 +46,7 @@ async function api(path, body) {
   }
   let data = null;
   try { data = await res.json(); } catch { /* réponse vide */ }
-  if (!res.ok) throw new ApiError(res.status, data && data.error);
+  if (!res.ok) throw new ApiError(res.status, data && data.error, data);
   return data;
 }
 

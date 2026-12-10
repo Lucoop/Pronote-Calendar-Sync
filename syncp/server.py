@@ -28,7 +28,7 @@ from urllib.parse import urlparse
 
 from . import __version__
 from .ical import ical
-from .pronote import LoginError, decode_qr_image, parse_qr_text
+from .pronote import LoginError, NeedsAccountPin, decode_qr_image, parse_qr_text
 from .secrets_box import new_token, token_hash
 
 log = logging.getLogger("syncp.http")
@@ -108,7 +108,8 @@ class App:
             qr = parse_qr_text(data["qrText"].strip())
         else:
             raise LoginError("Ajoute le QR code Pronote.")
-        account = self.provider.login(qr, pin)
+        account_pin = data.get("accountPin") or None
+        account = self.provider.login(qr, pin, account_pin)
 
         ical_token = new_token()
         # Le jeton iCal est chiffré avec l'id du compte : on le chiffre après création.
@@ -260,6 +261,8 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                 raise HttpError(429, "Trop de tentatives. Réessaie dans quelques minutes.")
             try:
                 user_id = app.login(data)
+            except NeedsAccountPin as e:
+                return self.json(400, {"error": str(e), "needsAccountPin": True})
             except LoginError as e:
                 raise HttpError(400, str(e))
             log.info("Connexion utilisateur=%s", user_id)

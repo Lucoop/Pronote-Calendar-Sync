@@ -324,7 +324,6 @@ select:disabled { opacity: 0.5; }
 .log.is-error .log-icon { color: var(--error); }
 .log.is-change .log-icon { color: var(--accent); }
 
-.log-type { font-size: 12px; color: var(--text-2); }
 .log-summary { font-weight: 500; }
 .log-detail { font-size: 13px; color: var(--text-2); margin-top: 2px; }
 
@@ -579,6 +578,7 @@ textarea { resize: vertical; font-family: ui-monospace, monospace; font-size: 12
   border-radius: 50%;
 }
 .step-title { display: block; font-weight: 500; margin-bottom: 2px; }
+#account-pin { max-width: 200px; margin-top: var(--s-3); }
 
 .qr-actions {
   display: grid;
@@ -635,24 +635,6 @@ code {
 }
 
 /* ---------- Page « Le projet » (projet.html) ---------- */
-.about-bar {
-  width: 100%;
-  max-width: calc(var(--content-w) + var(--s-5) * 2);
-  margin: 0 auto;
-  padding: var(--s-5) var(--s-5) 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.about-brand {
-  color: var(--text);
-  font-weight: 600;
-  font-size: 17px;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-}
-.about-bar .btn { text-decoration: none; }
-
 .about {
   flex: 1;
   width: 100%;
@@ -741,15 +723,10 @@ code {
 .about-faq summary:hover { background: var(--surface-hover); }
 .about-faq details p { padding: 0 var(--s-5) var(--s-4); }
 
-.about-end { text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--s-3); }
-.about-end h2 { font-size: 22px; font-weight: 600; }
-.about-end .btn { margin-top: var(--s-2); }
-
 .about-page .site-footer { padding-left: var(--s-4); padding-right: var(--s-4); }
 
 @media (max-width: 640px) {
   .about { padding: var(--s-6) var(--s-4); gap: var(--s-6); }
-  .about-bar { padding: var(--s-4) var(--s-4) 0; }
   .about-hero h1 { font-size: 28px; }
   .about-lead { font-size: 16px; }
   .about-grid { grid-template-columns: 1fr; }

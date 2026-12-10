@@ -22,6 +22,22 @@ class LoginError(Exception):
     """Erreur montrée telle quelle à l'utilisateur (message en français)."""
 
 
+class NeedsAccountPin(LoginError):
+    """Le compte Pronote a la double authentification : il faut son code personnel."""
+
+
+ACCOUNT_PIN_RE = re.compile(r"[0-9A-Za-z]{4,16}")
+DEVICE_NAME = "SyncP"
+
+
+def check_account_pin(account_pin):
+    if account_pin is None:
+        return None
+    if not isinstance(account_pin, str) or not ACCOUNT_PIN_RE.fullmatch(account_pin):
+        raise NeedsAccountPin("Code personnel invalide : vérifie-le et réessaie.")
+    return account_pin
+
+
 class AuthExpired(Exception):
     """Le jeton Pronote n'est plus valide : l'utilisateur doit se reconnecter."""
 
@@ -124,17 +140,26 @@ class PronoteProvider:
     def __init__(self, allowed_suffixes=("index-education.net",)):
         self.allowed = tuple(allowed_suffixes)
 
-    def login(self, qr: dict, pin: str) -> Account:
+    def login(self, qr: dict, pin: str, account_pin: str = None) -> Account:
+        """Double authentification : si le compte a un code personnel, Pronote le
+        demande une fois pour enregistrer SyncP comme appareil de confiance (son
+        identifiant est gardé dans creds). Le code lui-même n'est pas conservé."""
         import pronotepy
         from pronotepy.exceptions import QRCodeDecryptError, MFAError
 
         host = check_qr(qr, pin, self.allowed)
+        account_pin = check_account_pin(account_pin)
         try:
-            client = pronotepy.Client.qrcode_login(qr, pin, str(uuid.uuid4()), device_name="SyncP")
+            client = pronotepy.Client.qrcode_login(qr, pin, str(uuid.uuid4()),
+                                                   account_pin=account_pin, device_name=DEVICE_NAME)
         except QRCodeDecryptError:
             raise LoginError("Code PIN incorrect.")
-        except MFAError:
-            raise LoginError("Ton compte demande une double authentification, pas encore prise en charge.")
+        except MFAError as e:
+            if "PIN is required" in str(e):
+                raise NeedsAccountPin("Ton compte Pronote est protégé par un code personnel : entre-le pour continuer.")
+            if "Invalid PIN" in str(e):
+                raise NeedsAccountPin("Code personnel incorrect.")
+            raise LoginError("Pronote a refusé la double authentification. Réessaie avec un nouveau QR code.")
         except Exception:
             raise LoginError("Connexion à Pronote impossible. Le QR code a peut-être expiré : génères-en un nouveau.")
         if not client.logged_in:
@@ -188,9 +213,16 @@ class DemoProvider:
     Les cours changent un peu d'une synchro à l'autre pour voir les logs."""
     demo = True
 
-    def login(self, qr: dict, pin: str) -> Account:
+    def login(self, qr: dict, pin: str, account_pin: str = None) -> Account:
         if pin != "0000":
             raise LoginError("Mode démo : le code PIN est 0000.")
+        # Double authentification simulée : QR {"mfa": 1}, code personnel 1234.
+        if qr.get("mfa"):
+            account_pin = check_account_pin(account_pin)
+            if account_pin is None:
+                raise NeedsAccountPin("Ton compte Pronote est protégé par un code personnel : entre-le pour continuer.")
+            if account_pin != "1234":
+                raise NeedsAccountPin("Code personnel incorrect.")
         key = json.dumps(qr, sort_keys=True)
         return Account(hashlib.sha256(key.encode()).hexdigest(), "Élève de démonstration",
                        "Lycée de démonstration", {"demo": True, "n": 0})

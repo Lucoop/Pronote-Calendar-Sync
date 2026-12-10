@@ -92,6 +92,25 @@ class Server(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("0000", data["error"])
 
+    def test_login_account_pin(self):
+        qr = '{"mfa": 1}'
+        status, data, _ = self.client.request("/api/login", {"pin": "0000", "qrText": qr})
+        self.assertEqual(status, 400)
+        self.assertTrue(data["needsAccountPin"])
+        status, data, _ = self.client.request("/api/login", {"pin": "0000", "qrText": qr, "accountPin": "9999"})
+        self.assertEqual(status, 400)
+        self.assertTrue(data["needsAccountPin"])
+        status, data, _ = self.client.request("/api/login", {"pin": "0000", "qrText": qr, "accountPin": "1 2"})
+        self.assertTrue(data["needsAccountPin"])
+        status, me, _ = self.client.request("/api/login", {"pin": "0000", "qrText": qr, "accountPin": "1234"})
+        self.assertEqual(status, 200)
+
+    def test_relogin_keeps_account_and_link(self):
+        _, first, _ = self.login()
+        _, second, _ = self.login()
+        self.assertEqual(first["icalUrl"], second["icalUrl"])
+        self.assertEqual(len(self.db.users_to_sync()), 1)
+
     def test_full_flow(self):
         status, me, _ = self.login()
         self.assertEqual(status, 200)

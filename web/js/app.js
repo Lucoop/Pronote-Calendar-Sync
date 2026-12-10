@@ -161,8 +161,7 @@ function renderSettings() {
         <p class="save-status" id="save-status" role="status" aria-live="polite"></p>
         <button type="submit" class="btn">Enregistrer</button>
       </div>
-    </form>
-    <p class="note">Le calendrier est rafraîchi par iOS lui-même : la fréquence de mise à jour d'un abonnement ne peut pas être réglée depuis ce site.</p>`;
+    </form>`;
 }
 
 function setStatus(el, text, ok) {
@@ -207,25 +206,44 @@ async function renderLogs() {
     <section class="log-day">
       <h2 class="log-date">${esc(dayLabel(items[0].at))}</h2>
       <ol class="log-list">
-        ${items.map(renderLogEntry).join("")}
+        ${mergeSyncs(items).map(renderLogEntry).join("")}
       </ol>
     </section>`).join("");
 
   return `<h1 class="view-title" tabindex="-1">Logs</h1>${html}`;
 }
 
+/** Regroupe les synchros réussies qui se suivent (une par heure) en une seule ligne. */
+function mergeSyncs(items) {
+  const out = [];
+  for (const log of items) {
+    const prev = out[out.length - 1];
+    if (log.type === "sync_success" && prev && prev.type === "sync_success") {
+      prev.count += 1;
+      prev.firstAt = log.at;
+    } else {
+      out.push(log.type === "sync_success" ? { ...log, count: 1, firstAt: log.at } : log);
+    }
+  }
+  return out;
+}
+
 function renderLogEntry(log) {
   const t = LOG_TYPES[log.type];
-  const detail = log.type === "course_change" && log.change
-    ? `${esc(log.change.before)} → ${esc(log.change.after)} · cours du ${esc(formatDateTime(log.change.courseAt))}`
-    : esc(log.detail || "");
+  let summary = log.summary;
+  let detail = esc(log.detail || "");
+  if (log.type === "course_change" && log.change) {
+    detail = `${esc(log.change.before)} → ${esc(log.change.after)} · cours du ${esc(formatDateTime(log.change.courseAt))}`;
+  } else if (log.count > 1) {
+    summary = `${log.count} synchronisations réussies`;
+    detail = `De ${esc(formatTime(log.firstAt))} à ${esc(formatTime(log.at))}`;
+  }
   return `
     <li class="log ${t.cls}" data-px>
       <time class="log-time" datetime="${esc(log.at)}">${esc(formatTime(log.at))}</time>
       <span class="log-icon" aria-hidden="true">${icon(t.icon)}</span>
       <div class="log-body">
-        <p class="log-type">${esc(t.label)}</p>
-        <p class="log-summary">${esc(log.summary)}</p>
+        <p class="log-summary">${esc(summary)}</p>
         ${detail ? `<p class="log-detail">${detail}</p>` : ""}
       </div>
     </li>`;
@@ -276,7 +294,7 @@ async function renderProfile() {
         <button type="button" class="btn btn-secondary" id="logout">Se déconnecter</button>
         <button type="button" class="btn btn-danger" id="delete-account" data-confirm="Confirmer la suppression">Supprimer mon compte</button>
       </div>
-      <p class="muted">La suppression efface ton lien, ton historique et ta connexion Pronote de ce serveur.</p>
+      <p class="muted">La suppression efface toutes tes données personnelles de nos serveurs : ton lien, ton historique et ta connexion Pronote.</p>
       <p class="save-status" id="account-status" role="status" aria-live="polite"></p>
     </section>`;
 }
@@ -351,7 +369,7 @@ async function renderLogin() {
     : "";
   return `
     <h1 class="view-title" tabindex="-1">${currentUser ? "Reconnexion à Pronote" : "Connexion"}</h1>
-    <p class="muted intro">Relie ton compte Pronote pour obtenir ton lien de calendrier iPhone. Aucun mot de passe n'est demandé.</p>
+    <p class="muted intro">Connecte-toi en 2 étapes pour recevoir le lien qui ajoute ton emploi du temps au calendrier de ton iPhone. Pas besoin de ton mot de passe Pronote.</p>
     <form class="card login" id="login-form" data-px novalidate>
       <ol class="steps">
         <li>
@@ -374,6 +392,11 @@ async function renderLogin() {
         <li>
           <label class="step-title" for="pin">Entre ton code à 4 chiffres</label>
           <input type="text" id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" />
+        </li>
+        <li id="mfa-step" hidden>
+          <label class="step-title" for="account-pin">Entre ton code personnel Pronote</label>
+          <p class="muted">Ton compte a la double authentification. Ce code sert une seule fois, à enregistrer SyncP comme appareil de confiance : il n'est pas conservé.</p>
+          <input type="password" id="account-pin" class="pin" inputmode="numeric" maxlength="16" autocomplete="off" />
         </li>
       </ol>
       ${demo}
@@ -412,6 +435,8 @@ function bindLogin() {
   const text = document.getElementById("qr-text");
   const pin = document.getElementById("pin");
   const qrState = document.getElementById("qr-state");
+  const mfaStep = document.getElementById("mfa-step");
+  const accountPin = document.getElementById("account-pin");
   const button = form.querySelector("button[type=submit]");
 
   let image = null;      // photo choisie ou image collée
@@ -420,7 +445,8 @@ function bindLogin() {
 
   function update() {
     const hasQr = Boolean(image) || text.value.trim().startsWith("{");
-    button.disabled = sending || failed || !hasQr || !/^\d{4}$/.test(pin.value.trim());
+    const mfaOk = mfaStep.hidden || /^[0-9A-Za-z]{4,16}$/.test(accountPin.value.trim());
+    button.disabled = sending || failed || !hasQr || !/^\d{4}$/.test(pin.value.trim()) || !mfaOk;
   }
 
   function changed() {
@@ -490,6 +516,7 @@ function bindLogin() {
     }
     changed();
   });
+  accountPin.addEventListener("input", changed);
   pin.addEventListener("input", () => {
     pin.value = pin.value.replace(/\D/g, "").slice(0, 4);
     changed();
@@ -506,12 +533,19 @@ function bindLogin() {
       const payload = { pin: pin.value.trim() };
       if (image) payload.image = await imageToDataUrl(image);
       else payload.qrText = text.value.trim();
+      if (!mfaStep.hidden) payload.accountPin = accountPin.value.trim();
       currentUser = await login(payload);
       document.removeEventListener("paste", onPaste);
       navigateTo("profil");
     } catch (err) {
       failed = true;
       setStatus(status, err instanceof ApiError ? err.message : "Image illisible", false);
+      if (err instanceof ApiError && err.data.needsAccountPin && mfaStep.hidden) {
+        mfaStep.hidden = false;      // première demande : pas une erreur, une étape de plus
+        failed = false;
+        status.className = "save-status";
+        accountPin.focus();
+      }
     } finally {
       sending = false;
       update();
