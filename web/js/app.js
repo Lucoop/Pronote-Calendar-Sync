@@ -87,48 +87,76 @@ const LOG_TYPES = {
 
 /* ---------- Accueil ---------- */
 
+/** « Aujourd'hui », « Demain », « Hier » ou « Vendredi 11 décembre ». */
+function relDay(iso) {
+  const key = dayKey(new Date(iso));
+  const day = (offset) => dayKey(new Date(Date.now() + offset * 86400000));
+  if (key === day(0)) return "Aujourd'hui";
+  if (key === day(1)) return "Demain";
+  if (key === day(-1)) return "Hier";
+  return capitalize(new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: tz() })
+    .format(new Date(iso)));
+}
+
+/** « il y a 12 min », « il y a 2 h », sinon rien (la date suffit). */
+function ago(iso) {
+  const min = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (min < 1) return "à l'instant";
+  if (min < 60) return `il y a ${min} min`;
+  if (min < 24 * 60) return `il y a ${Math.floor(min / 60)} h`;
+  return "";
+}
+
+/** Quand a eu lieu la dernière synchro, en une phrase. */
+function syncWhen(iso) {
+  const day = relDay(iso);
+  const when = day === "Aujourd'hui" ? `à ${formatTime(iso)}` : `${day.toLowerCase()} à ${formatTime(iso)}`;
+  const rel = ago(iso);
+  return `Dernière synchronisation ${when}${rel ? `, ${rel}` : ""}`;
+}
+
 async function renderHome() {
   const [sync, change] = await Promise.all([getLastSync(), getLastCourseChange()]);
 
-  const syncBlock = sync
+  // Pas d'étiquette au-dessus des cartes : le contenu dit lui-même de quoi il s'agit.
+  const syncCard = sync
     ? `
-      <p class="sync-time">${esc(formatTime(sync.at))}</p>
-      <p class="muted">${esc(capitalize(formatDate(sync.at)))}</p>
-      <p class="status ${sync.ok ? "is-success" : "is-error"}">
-        <span class="status-dot" aria-hidden="true"></span>
-        ${sync.ok ? "Réussie" : "Échec"}
+    <section class="card hero" data-px aria-label="Dernière synchronisation">
+      <p class="hero-status ${sync.ok ? "is-success" : "is-error"}">
+        <span class="status-dot" aria-hidden="true"></span>${sync.ok ? "À jour" : "Échec"}
       </p>
-      ${!sync.ok && sync.detail ? `<p class="status-detail">${esc(sync.detail)}</p>` : ""}`
-    : `<p class="empty">Aucune synchronisation pour l'instant : la première est en cours.</p>`;
+      <p class="muted">${esc(syncWhen(sync.at))}</p>
+      ${!sync.ok && sync.detail ? `<p class="status-detail">${esc(sync.detail)}</p>` : ""}
+    </section>`
+    : `
+    <section class="card hero" data-px aria-label="Dernière synchronisation">
+      <p class="hero-status"><span class="status-dot is-pending" aria-hidden="true"></span>Première synchro…</p>
+      <p class="muted">Elle est en cours : reviens dans une minute.</p>
+    </section>`;
 
-  const changeBlock = change
+  const changeCard = change
     ? `
-      <div class="change-head">
-        <p class="change-subject">${esc(change.subject)}</p>
-        <span class="tag">${esc(change.kind)}</span>
-      </div>
-      <dl class="change-meta">
-        <div><dt>Cours concerné</dt><dd>${esc(capitalize(formatDateTime(change.courseAt)))}</dd></div>
-        <div><dt>Détectée le</dt><dd>${esc(capitalize(formatDateTime(change.detectedAt)))}</dd></div>
-      </dl>
-      <div class="diff">
-        <div class="diff-side"><span class="diff-label">Avant</span><span class="diff-before">${esc(change.before)}</span></div>
+    <section class="card change" data-px aria-label="Dernière modification de cours">
+      <h2 class="change-subject">${esc(change.subject)}</h2>
+      <p class="muted">${esc(change.kind)} · détecté ${esc(relDay(change.detectedAt).toLowerCase())} à ${esc(formatTime(change.detectedAt))}</p>
+      <p class="diff${String(change.before).length > 12 || String(change.after).length > 12 ? " is-long" : ""}">
+        <span class="diff-before"><span class="sr-only">Avant : </span>${esc(change.before)}</span>
         <span class="diff-arrow" aria-hidden="true">→</span>
-        <div class="diff-side"><span class="diff-label">Après</span><span class="diff-after">${esc(change.after)}</span></div>
-      </div>`
-    : `<p class="empty">Aucune modification récente</p>`;
+        <span class="diff-after"><span class="sr-only">Après : </span>${esc(change.after)}</span>
+      </p>
+      <p class="change-when"><span class="muted">Cours concerné</span><span>${esc(relDay(change.courseAt))} · ${esc(formatTime(change.courseAt))}</span></p>
+    </section>`
+    : `
+    <section class="card change" data-px aria-label="Dernière modification de cours">
+      <h2 class="change-subject">Aucun changement de cours</h2>
+      <p class="muted">Un cours annulé, déplacé ou changé de salle apparaîtra ici.</p>
+    </section>`;
 
   return `
     <h1 class="sr-only">Accueil</h1>
     ${reloginBanner()}
-    <section class="card" data-px aria-labelledby="h-sync">
-      <h2 class="card-label" id="h-sync">Dernière synchronisation</h2>
-      ${syncBlock}
-    </section>
-    <section class="card" data-px aria-labelledby="h-change">
-      <h2 class="card-label" id="h-change">Dernière modification de cours</h2>
-      ${changeBlock}
-    </section>`;
+    ${syncCard}
+    ${changeCard}`;
 }
 
 /* ---------- Paramètres ---------- */
@@ -277,7 +305,7 @@ async function renderProfile() {
       <a class="btn btn-wide" href="${esc(u.webcalUrl)}">Ajouter à mon calendrier</a>
       <div class="link-row">
         <input type="text" id="ical-url" value="${esc(u.icalUrl)}" readonly aria-label="Lien du calendrier" />
-        <button type="button" class="btn btn-secondary" id="copy-ical">Copier</button>
+        <button type="button" class="btn btn-secondary" id="copy-ical" aria-live="polite">Copier</button>
       </div>
       <p class="note">Ce lien est personnel : toute personne qui l'a peut voir ton emploi du temps.
         <button type="button" class="link-btn" id="rotate-ical" data-confirm="Confirmer : l'ancien lien ne marchera plus">Créer un nouveau lien</button></p>
@@ -329,7 +357,11 @@ function bindProfile() {
       input.select();
       document.execCommand("copy");
     }
-    setStatus(icalStatus, "Lien copié", true);
+    const btn = document.getElementById("copy-ical");
+    btn.textContent = "Copié ✓";
+    btn.classList.add("is-done");
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { btn.textContent = "Copier"; btn.classList.remove("is-done"); }, 2000);
   });
 
   confirmButton(document.getElementById("rotate-ical"), async () => {
@@ -526,7 +558,11 @@ function bindLogin() {
     sending = true;
     update();
     status.className = "save-status";
-    status.textContent = "Connexion à Pronote…";
+    const steps = ["Lecture du QR code…", "Connexion à Pronote…", "Récupération de ton emploi du temps…"];
+    status.textContent = steps[0];
+    const stepTimers = [1200, 3500].map((ms, i) => setTimeout(() => {
+      if (sending) status.textContent = steps[i + 1];
+    }, ms));
     try {
       const payload = { pin: pin.value.trim() };
       if (image) payload.image = await imageToDataUrl(image);
@@ -545,6 +581,7 @@ function bindLogin() {
         accountPin.focus();
       }
     } finally {
+      stepTimers.forEach(clearTimeout);
       sending = false;
       update();
     }
@@ -571,6 +608,21 @@ function renderFooter() {
 /* ---------- Navigation ---------- */
 
 let renderToken = 0;
+
+/* Squelettes : la forme exacte de chaque page, affichée pendant le chargement. */
+const sk = (w, h, extra = "") => `<span class="sk" style="width:${w};height:${h}px${extra}"></span>`;
+const SKELETONS = {
+  accueil: `<div class="skeleton" aria-busy="true" aria-label="Chargement">
+    <div class="card">${sk("55%", 38)}${sk("80%", 16, ";margin-top:10px")}</div>
+    <div class="card">${sk("45%", 24)}${sk("60%", 16, ";margin-top:8px")}${sk("100%", 52, ";margin-top:16px")}</div></div>`,
+  profil: `<div class="skeleton" aria-busy="true" aria-label="Chargement">
+    ${sk("30%", 28, ";margin-bottom:12px")}
+    <div class="card">${sk("50%", 22)}${sk("70%", 16, ";margin-top:8px")}</div>
+    <div class="card">${sk("90%", 16)}${sk("100%", 44, ";margin-top:16px")}${sk("100%", 40, ";margin-top:16px")}</div></div>`,
+  logs: `<div class="skeleton" aria-busy="true" aria-label="Chargement">
+    ${sk("25%", 28, ";margin-bottom:12px")}
+    ${[0, 1, 2].map(() => `<div class="card">${sk("20%", 14)}${sk("60%", 18, ";margin-top:8px")}</div>`).join("")}</div>`,
+};
 const BINDERS = { profil: bindProfile, connexion: bindLogin };
 
 async function navigateTo(view, { focus = true, replace = false } = {}) {
@@ -591,6 +643,10 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
 
   const token = ++renderToken;
   refreshData();
+  // Si les données tardent, on montre tout de suite la forme de la page.
+  const skeletonTimer = SKELETONS[view] && setTimeout(() => {
+    if (token === renderToken) viewEl.innerHTML = SKELETONS[view];
+  }, 150);
   let html;
   try {
     html = await VIEWS[view].render();
@@ -602,6 +658,7 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
     html = `<h1 class="view-title" tabindex="-1">${esc(VIEWS[view].title)}</h1>
       <div class="card"><p class="empty">${esc(e.message || "Erreur inattendue")}</p></div>`;
   }
+  clearTimeout(skeletonTimer);
   if (token !== renderToken) return;          // une navigation plus récente a eu lieu
 
   window.scrollTo(0, 0);

@@ -14,34 +14,44 @@
 <body class="logged-out">
   <a class="skip-link" href="#view">Aller au contenu</a>
 
+  <!-- En-tête : logo à gauche ; menu vertical à droite sur ordinateur, pilule à droite du logo sur mobile -->
+  <header class="topbar">
+    <a class="brand" href="#accueil" data-nav="accueil" aria-label="SyncP, accueil">
+      <img src="favicon.svg" alt="" width="22" height="22" />
+      <span>SyncP</span>
+    </a>
+    <nav class="rail" aria-label="Navigation principale">
+      <ul>
+        <li>
+          <a href="#accueil" class="rail-btn" data-view="accueil" aria-label="Accueil">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h12V9.5" /><path d="M10 20v-5h4v5" />
+            </svg>
+            <span class="rail-label" aria-hidden="true">Accueil</span>
+          </a>
+        </li>
+        <li>
+          <a href="#profil" class="rail-btn" data-view="profil" aria-label="Profil">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" /><path d="M4 20c0-3.6 3.6-6 8-6s8 2.4 8 6" />
+            </svg>
+            <span class="rail-label" aria-hidden="true">Profil</span>
+          </a>
+        </li>
+        <li>
+          <a href="#logs" class="rail-btn" data-view="logs" aria-label="Logs">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 6h11M9 12h11M9 18h11" /><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+            </svg>
+            <span class="rail-label" aria-hidden="true">Logs</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+
   <main id="view" class="content" tabindex="-1"></main>
 
-  <!-- Barre de navigation : verticale à droite sur ordinateur, en haut sur mobile -->
-  <nav class="rail" aria-label="Navigation principale">
-    <ul>
-      <li>
-        <a href="#accueil" class="rail-btn" data-view="accueil" aria-label="Accueil">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h12V9.5" /><path d="M10 20v-5h4v5" />
-          </svg>
-        </a>
-      </li>
-      <li>
-        <a href="#profil" class="rail-btn" data-view="profil" aria-label="Profil">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="8" r="4" /><path d="M4 20c0-3.6 3.6-6 8-6s8 2.4 8 6" />
-          </svg>
-        </a>
-      </li>
-      <li>
-        <a href="#logs" class="rail-btn" data-view="logs" aria-label="Logs">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 6h11M9 12h11M9 18h11" /><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
-          </svg>
-        </a>
-      </li>
-    </ul>
-  </nav>
 
   <footer class="site-footer" id="footer"></footer>
 
