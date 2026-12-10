@@ -347,6 +347,7 @@ select:disabled { opacity: 0.5; }
   display: grid;
   place-items: center;
   width: 48px; height: 48px;
+  flex-shrink: 0;   /* reste rond même à côté d'un nom long */
   border-radius: 50%;
   border: 1px solid var(--border);
   color: var(--text-2);
@@ -543,7 +544,10 @@ textarea { resize: vertical; font-family: ui-monospace, monospace; font-size: 12
 .link-row input { color: var(--text-2); min-width: 0; }
 
 .ical .save-status:empty, .account .save-status:empty { display: none; }
-.account-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-bottom: var(--s-3); }
+.account-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-3); }
+/* côte à côte dès que la place le permet (iPhone compris) */
+.account-actions .btn { flex: 1 1 auto; padding-left: var(--s-3); padding-right: var(--s-3); white-space: nowrap; }
+@media (min-width: 641px) { .account-actions .btn { flex: 0 0 auto; } }
 
 .banner {
   display: flex;
