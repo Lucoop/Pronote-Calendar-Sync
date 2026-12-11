@@ -1,213 +1,135 @@
-# Pronote Calendar Sync — version auto-hébergée
+# SyncP — 0.4.0-dev (branche `develop/cloud`)
 
-Retrouve automatiquement ton emploi du temps Pronote dans ton application de calendrier, sans ouvrir Pronote.
+Ton emploi du temps Pronote en abonnement calendrier, pour plusieurs élèves. Pensé pour l'iPhone, le lien marche aussi dans Google Agenda et les autres agendas.
+Tout tourne sur un ordinateur de la maison ; aucun service payant.
 
-Le serveur récupère les cours, les conserve dans SQLite et publie un calendrier iCalendar (.ics) privé. Les cours ajoutés, déplacés ou annulés sont pris en compte lors des actualisations. Aucune application iPhone spécifique n'est nécessaire.
+## Comment ça marche
 
-## Comment ça marche ?
+1. L'élève ouvre le site, prend en photo le QR code « application mobile » de Pronote et tape son code à 4 chiffres.
+2. Le serveur se connecte à Pronote avec ce QR code. **Aucun mot de passe n'est demandé ni stocké** : seul le jeton de reconnexion renvoyé par Pronote est gardé, chiffré.
+3. Le site affiche un lien iCal personnel (`webcal://…/ical/<jeton>.ics`). Sur iPhone : « S'abonner ».
+4. Le serveur récupère l'emploi du temps 89 fois par semaine (semaine courante + suivante) et met le calendrier à jour. iOS vient le relire quand il le décide.
 
-```text
-Pronote → Docker / Python → SQLite → iCalendar → Tailscale → Calendrier
-                                   └→ ntfy (facultatif)
+Le compte Pronote sert de connexion au site : pas d'email, pas de Supabase.
+
+## Lancer en local (Windows, mode démo)
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+$env:DEMO = '1'; .venv\Scripts\python -m syncp serve
 ```
 
-- iPhone, iPad, Mac : Calendrier Apple.
-- Android : application compatible avec les abonnements ICS, par exemple ICSx⁵.
-- Windows / Linux : client compatible, par exemple Thunderbird.
-- Scriptable et Raccourcis restent disponibles comme mode avancé facultatif.
+Ouvrir http://localhost:8080. En démo : « Je ne peux pas prendre de photo », écrire `{}`, code `0000`.
+`python -m syncp once` lance une synchro tout de suite (les cours de démo changent un peu à chaque fois).
 
-Un abonnement est en lecture seule : les changements de Pronote sont appliqués automatiquement, mais tu ne peux pas éditer les cours à la main. Le client choisit la fréquence de téléchargement. La synchronisation du serveur et celle du téléphone sont deux opérations distinctes.
+Tests : `.venv\Scripts\python -m unittest discover -s tests -t .`
 
-## 1. Installer le serveur
+## Installation sur le serveur (Docker)
 
-Prérequis : Linux, Docker avec Compose v2, Git, et Tailscale sur le serveur et les appareils clients. Sur Debian, installe Docker selon sa [documentation officielle](https://docs.docker.com/engine/install/debian/). Sur Arch, les paquets sont `docker` et `docker-compose`. Démarre Docker avec `sudo systemctl enable --now docker`. Utilise un compte autorisé à accéder à Docker (le groupe docker donne des privilèges équivalents à root).
-
-```bash
-git clone https://github.com/Lucoop/Pronote-Calendar-Sync.git pronote-calendar-sync
-cd pronote-calendar-sync
-umask 077
-mkdir -p data
-chmod 700 data
-printf 'HOST_UID=%s\nHOST_GID=%s\nDEMO=0\nNTFY_ENABLED=0\n' "$(id -u)" "$(id -g)" > .env
-chmod 600 .env
-docker compose build
-docker compose run --rm pronote-ical python -m src.main init
+```sh
+cp .env.example .env          # puis remplir PUBLIC_URL et TUNNEL_TOKEN
+mkdir -p data && chmod 700 data
+docker compose --profile tunnel up -d --build
+docker compose logs --tail=30 syncp
 ```
 
-Ces commandes concernent une **nouvelle installation**. Pour une installation existante, conserve absolument `.env` et `data/`.
+- `data/syncp.sqlite` : comptes, cours, logs. `data/secret.key` : clé de chiffrement. **Sauvegarder les deux, séparément** : sans la clé, les jetons Pronote sont illisibles (il suffit alors que chacun se reconnecte).
+- Le site n'écoute que sur `127.0.0.1:8080`. L'accès depuis internet passe par Cloudflare Tunnel (service `cloudflared`), sans ouvrir de port sur la box.
+- Dans Cloudflare Zero Trust > Networks > Tunnels : créer un tunnel, copier son jeton dans `.env`, puis ajouter l'adresse publique `syncp.todomika.fr` → `http://syncp:8080`. **Ne pas** ajouter de règle Cloudflare Access (chaque connexion Access compte dans la limite gratuite de 50).
 
-### Compatibilité Pronotepy
+## Branches et mise à jour automatique
 
-La version PyPI 2.15.7 est la valeur par défaut historique. Elle a échoué sur un établissement lors des tests de décembre 2026 ; une révision GitHub a fonctionné sur le serveur personnel. Le SHA exact testé n'est pas connu dans ce dépôt. Si tu as déjà une image fonctionnelle ou un Dockerfile personnalisé, conserve-les jusqu'à avoir renseigné le SHA validé.
+- **`develop/cloud`** = la version en ligne. Le serveur la suit tout seul.
+- **`dev`** = la branche de travail. On la fusionne dans `develop/cloud` quand une version est prête.
 
-Pour construire avec une révision GitHub que tu as testée, ajoute dans `.env` :
+Installation, une fois sur le serveur (dans le dossier du projet) :
 
-```dotenv
-PRONOTEPY_COMMIT=REMPLACER_PAR_LE_SHA_COMPLET_DE_40_CARACTERES
+```sh
+bash deploy/install.sh
 ```
 
-Puis lance `docker compose build`. Sans cette variable, la version PyPI historique est utilisée. Ne sélectionne pas une branche mouvante en production.
+Toutes les 5 minutes, `deploy/update.sh` regarde si `develop/cloud` a de nouveaux commits sur GitHub, ou si la version en ligne (`data/.deployed`) n'est pas celle du dossier (après un `git pull` à la main). Si oui : `git merge --ff-only`, reconstruction des conteneurs, puis vérification que le site répond. Si le site ne répond pas dans la minute, retour automatique à la dernière version qui marchait ; la version en échec n'est pas réessayée tant qu'un nouveau commit n'arrive pas. `data/` et `.env` ne sont jamais touchés. Un historique réécrit (push forcé) est refusé.
 
-## 2. Connecter Pronote
-
-1. Dans ton espace Pronote habituel, génère le QR code de configuration de l'application mobile et choisis son PIN.
-2. Décode le QR **localement**, par exemple avec `zbarimg --raw qr.png` (paquet zbar sur Linux). Le résultat doit être un objet JSON. Ne téléverse jamais le QR sur un site externe et ne le partage pas.
-3. Lance :
-
-```bash
-docker compose run --rm pronote-ical python -m src.main login
+```sh
+journalctl -u syncp-update -n 30          # dernières mises à jour
+sudo systemctl start syncp-update         # vérifier tout de suite
+sudo systemctl disable --now syncp-update.timer   # couper la mise à jour automatique
 ```
 
-Colle le JSON et le PIN aux invites masquées. Utilise un QR neuf en cas d'échec. Supprime ensuite la capture. La session est sauvegardée dans `data/session.json` et renouvelée automatiquement ; aucun mot de passe EduConnect n'est stocké.
+Commandes utiles :
 
-```bash
-docker compose run --rm pronote-ical python -m src.main once
-docker compose up -d
-docker compose logs --tail=30 pronote-ical
+```sh
+docker compose exec syncp python -m syncp users                 # liste des comptes
+docker compose exec syncp python -m syncp once                  # synchro de tout le monde
+docker compose exec syncp python -m syncp once --user 3 --allow-empty   # semaine réellement vide
 ```
 
-Attends un résultat « Synchronisation OK ». Si Pronote interdit le QR mobile ou exige un PIN de sécurité supplémentaire, ce parcours n'est pas pris en charge.
+## Sauvegardes
 
-## 3. Rendre le calendrier accessible en privé
+Chaque nuit à 4 h 15 (`syncp-backup.timer`, installé par `deploy/install.sh`), `deploy/backup.sh` :
 
-Tailscale doit être connecté sur le serveur et sur le client. Active MagicDNS et HTTPS dans l'administration Tailscale si nécessaire.
+1. fait une copie cohérente de la base, **chiffrée** avec `data/secret.key` (`python -m syncp backup`) ;
+2. la copie dans `BACKUP_DIR` (autre disque) et y garde 30 jours ;
+3. si `SUPABASE_URL` et `SUPABASE_SECRET_KEY` sont remplis, l'envoie dans le bucket privé `SUPABASE_BUCKET` : 7 fichiers tournants `syncp-Mon.sqlite.enc` … `syncp-Sun.sqlite.enc`.
 
-```bash
-sudo tailscale serve --bg --https=8443 http://127.0.0.1:8787
-sudo tailscale serve status
-cat data/calendar-token
+Les sauvegardes sont illisibles sans `data/secret.key`, qui n'est **jamais** copiée par le script. Il faut la garder une fois pour toutes à part (gestionnaire de mots de passe) : `base64 data/secret.key`.
+
+```sh
+sudo systemctl start syncp-backup                 # sauvegarder tout de suite
+sudo journalctl -u syncp-backup -n 20             # résultat
 ```
 
-Le port 8443 est un exemple : s'il est déjà utilisé, choisis un autre port HTTPS pris en charge. Recopie **l'adresse et le port exacts** de Serve.
+Restaurer :
 
-Ton URL d'abonnement est :
-
-```text
-https://TON-SERVEUR.TON-TAILNET.ts.net:8443/calendar/TON-JETON/pronote.ics
+```sh
+docker compose stop syncp
+docker compose run --rm syncp python -m syncp decrypt-backup /data/backups/FICHIER.sqlite.enc /data/restored.sqlite
+# vérifier, puis remplacer data/syncp.sqlite par data/restored.sqlite (supprimer aussi syncp.sqlite-wal et -shm)
+docker compose start syncp
 ```
 
-Remplace les valeurs par les tiennes. Le jeton de 64 caractères est un secret : ne partage pas cette URL. Le port Docker 8787 reste lié à localhost. Ne configure pas Tailscale Funnel et n'ouvre pas le port Docker sur Internet. Limite l'accès au tailnet aux appareils autorisés.
+## Variables
 
-## 4. Ajouter le calendrier
+| Variable | Rôle | Défaut |
+| --- | --- | --- |
+| `PUBLIC_URL` | adresse publique (sert aux liens iCal et à la protection des formulaires) | `http://localhost:8080` |
+| `DATA_DIR` | dossier des données | `data` |
+| `HOST` / `PORT` | écoute | `127.0.0.1` / `8080` |
+| `TRUST_PROXY` | `1` derrière Cloudflare (lit l'IP réelle) | `0` |
+| `PRONOTE_HOSTS` | domaines Pronote autorisés, séparés par des virgules | `index-education.net` |
+| `DEMO` | `1` = faux Pronote, base `demo.sqlite` séparée | `0` |
 
-### iPhone / iPad
+## Sécurité
 
-1. Active Tailscale.
-2. Ouvre Calendrier → Calendriers → Ajouter un calendrier → Ajouter un calendrier avec abonnement.
-3. Colle l'URL HTTPS complète et valide l'abonnement.
-4. Si un emplacement local est proposé, utilise-le de préférence. Un service iCloud distant ne peut pas nécessairement atteindre une URL privée Tailscale.
+- Jetons Pronote et liens iCal chiffrés (AES-256-GCM), clé dans un fichier à part.
+- Lien iCal = 256 bits aléatoires ; on peut le régénérer depuis Profil (l'ancien cesse de marcher).
+- Le serveur ne contacte que des serveurs Pronote publics (`PRONOTE_HOSTS`, https, adresses IP publiques) : un QR code piégé ne peut pas lui faire visiter le réseau de la maison.
+- Session du site : cookie HttpOnly, SameSite=Lax, Secure en https, 30 jours. Formulaires refusés si l'Origin n'est pas `PUBLIC_URL`.
+- Connexion limitée à 10 essais / 15 min par adresse (60 au total).
+- Les adresses demandées ne sont jamais journalisées (elles contiennent les liens secrets).
+- « Supprimer mon compte » efface tout (compte, cours, logs, sessions).
+- Si Pronote échoue, les cours précédents sont conservés ; une semaine qui revient entièrement vide est bloquée par prudence.
 
-### Android
+## Limites connues
 
-Active Tailscale, installe un client d'abonnements ICS (par exemple [ICSx⁵](https://icsx5.bitfire.at/)), ajoute l'URL et autorise l'accès au calendrier. Choisis ensuite ce calendrier dans ton application habituelle. Les menus et fréquences dépendent du client.
+- Comptes avec double authentification Pronote : pas encore pris en charge.
+- Seuls les serveurs `*.index-education.net` sont autorisés par défaut (ajouter un domaine dans `PRONOTE_HOSTS` si un établissement héberge Pronote ailleurs).
+- Pas de notifications.
+- Si l'ordinateur ou internet est coupé, les calendriers ne se mettent plus à jour (les iPhone gardent la dernière version).
 
-### Ordinateur
+## Structure
 
-Connecte Tailscale et ajoute un calendrier réseau par URL dans un client compatible, par exemple Thunderbird ou Calendrier sur Mac. Ne fais pas une simple importation de fichier : elle ne suivrait pas les mises à jour.
-
-### Vérifier
-
-Sur le serveur :
-
-```bash
-docker compose logs -f pronote-ical
-```
-
-Lorsqu'un client récupère le calendrier, le journal affiche `HTTP route=pronote.ics statut=200` (ou 304 si inchangé). Sans jeton, l'API renvoie volontairement 404. L'iPhone ou Android doit pouvoir atteindre le tailnet lors des actualisations ; le dernier cache du client peut rester visible hors connexion. La fréquence de rafraîchissement et la conservation hors connexion dépendent du client.
-
-### Migrer depuis Scriptable
-
-Désactive les automatisations Raccourcis et masque l'ancien calendrier « Pronote privé » pour éviter les doublons. Teste le nouvel abonnement avant de supprimer l'ancien calendrier. Le serveur, les données et le jeton ne changent pas. Le mode [Scriptable historique](shortcuts/INSTALLATION.md) reste disponible si tu veux une actualisation contrôlée manuellement.
-
-## 5. Notifications (facultatif)
-
-Les notifications ntfy signalent une modification importante ou une erreur, sans envoyer les détails des cours.
-
-- Installe ntfy et abonne-toi sur `https://ntfy.sh` au sujet affiché par `cat data/ntfy-topic`.
-- Mets `NTFY_ENABLED=1` dans `.env`, puis lance `docker compose up -d`.
-- Pour un sujet réservé, place le jeton d'accès dans `data/ntfy-token` (mode 600).
-
-Un sujet gratuit non réservé est un secret difficile à deviner, pas un contrôle d'accès. Le cache distant est désactivé ; une notification manquée peut ne pas être récupérable. Les notifications en attente sont conservées dans SQLite et réessayées. Une livraison peut être dupliquée en cas de perte de réponse réseau. Les notifications ne déclenchent pas une actualisation iCal immédiate.
-
-Test sans jeton d'accès :
-
-```bash
-curl -sS -o /dev/null -w 'HTTP %{http_code}\n' -H 'Title: Test calendrier' -H 'Cache: no' -d 'Notification de test' "https://ntfy.sh/$(cat data/ntfy-topic)"
-```
-
-## 6. Maintenance
-
-Toutes les commandes suivantes s'exécutent depuis le dossier du projet.
-
-| Action | Commande |
+| Chemin | Rôle |
 | --- | --- |
-| Démarrer | `docker compose up -d` |
-| Arrêter | `docker compose stop` |
-| Redémarrer | `docker compose restart` |
-| État | `docker compose exec pronote-ical python -m src.main status` |
-| Synchronisation immédiate | `docker compose exec pronote-ical python -m src.main once` |
-| Journaux | `docker compose logs -f pronote-ical` |
+| `syncp/engine.py` | fenêtre de 2 semaines, planning, rapprochement des cours, détection des modifications |
+| `syncp/pronote.py` | connexion Pronote (QR + PIN), lecture des cours, lecture du QR sur une photo, mode démo |
+| `syncp/sync.py` | synchronisation par utilisateur et planification |
+| `syncp/db.py` | base SQLite |
+| `syncp/secrets_box.py` | chiffrement |
+| `syncp/ical.py` | fichier .ics |
+| `syncp/server.py` | site, API, calendriers |
+| `web/` | le site SyncP |
+| `tests/` | tests |
 
-### Reconnecter Pronote
-
-```bash
-docker compose stop pronote-ical
-docker compose run --rm pronote-ical python -m src.main login
-docker compose run --rm pronote-ical python -m src.main once
-docker compose up -d
-```
-
-Génère un nouveau QR et saisis le JSON et le PIN pendant login. Une reconnexion réussie remplace la session ; ne supprime pas l'ancienne à l'avance.
-
-### Dépannage
-
-| Symptôme | Vérification |
-| --- | --- |
-| Docker permission denied | Utilise un compte autorisé ou sudo. |
-| Serveur introuvable | Vérifie Tailscale, MagicDNS et le domaine exact. |
-| Connexion refusée | Vérifie le port HTTPS et `sudo tailscale serve status`. |
-| 404 avec URL complète | Vérifie le jeton, le port et la route. |
-| 503 | Lance une synchronisation réussie avant de t'abonner. |
-| Cours non actualisés | Vérifie `status`, puis le rafraîchissement du client. |
-| Authentification échouée | QR neuf, PIN correspondant, révision Pronotepy compatible. |
-| ntfy HTTP 400/401/403/429 | Vérifie le code HTTP, l'autorisation ou les limites du service. |
-
-Si une semaine réellement vide est bloquée, confirme dans Pronote puis lance `docker compose exec pronote-ical python -m src.main once --allow-empty`. Ne l'utilise pas systématiquement.
-
-### Sauvegarde et mise à jour
-
-Arrête le conteneur avant de sauvegarder `data/` et `.env` dans un emplacement chiffré. Conserve la révision Pronotepy validée. Pour mettre à jour le code, vérifie d'abord `git status` et sauvegarde tes modifications locales, notamment le Dockerfile, avant `git pull --ff-only` et `docker compose up -d --build`. Ne supprime pas `data/`. Si le jeton calendrier fuit, régénère-le avec `openssl rand -hex 32 > data/calendar-token`, redémarre et remplace l'abonnement. Même principe pour le sujet ntfy.
-
-## 7. Fonctionnement technique
-
-- Fenêtre : semaine civile courante et suivante, en Europe/Paris.
-- 89 synchronisations prévues par semaine : lundi–vendredi 00h, 03h, 05h, 06h, chaque heure de 07h à 17h, 18h et 21h ; week-end 05h et 10h. Synchronisation également au démarrage.
-- Les deux semaines sont récupérées avant la transaction SQLite. En cas d'échec, le dernier cache valide est conservé. Le flux ICS continue à servir ce cache, même s'il est ancien ; consulte l'état serveur pour connaître sa fraîcheur.
-- Les cours annulés sont retirés du flux. Les identifiants sont conservés quand la correspondance est non ambiguë ; certains déplacements peuvent être traités comme suppression et ajout.
-- Notifications : priorité 4 pour changement important aujourd'hui avant la fin du cours ; 3 pour changement de salle aujourd'hui ou changement important demain. Les modifications de professeur seules sont silencieuses.
-- API existante : `/api/status`, `/api/snapshot`, `/api/baseline`, `/pronote.ics` ; authentification Bearer ou préfixe `/calendar/JETON/`. Les routes JSON restent disponibles pour le diagnostic et Scriptable.
-
-```text
-src/
-  main.py       Démarrage, planification, commandes
-  provider.py   Authentification et récupération Pronote
-  core.py       SQLite, comparaison et notifications en attente
-  calendar.py   Génération iCalendar
-  server.py     API HTTP privée
-  notify.py     Publication ntfy
-shortcuts/      Client iPhone facultatif
-tests/          Tests automatisés
-```
-
-## 8. Tests
-
-```bash
-python3 -m unittest discover -s tests -v
-node --test tests/iphone.test.cjs
-```
-
-Les tests sont locaux et utilisent des données fictives. Ils ne valident pas la connexion à un établissement réel, le rafraîchissement iOS/Android ni la livraison réelle ntfy. Une réponse Pronote partiellement tronquée mais non vide peut échapper aux protections.
-
-Mode démo isolé : sur une installation de test initialisée, `DEMO=1 docker compose run --rm pronote-ical python -m src.main once`, puis `DEMO=1 docker compose up -d`. La démo utilise `demo.sqlite` et ne publie pas de notifications. Ne l'abonne pas à ton calendrier réel. Arrête-la avant de revenir au mode réel avec `docker compose up -d`.
-
-La version cloud est développée séparément sur `develop/cloud`.
+La version mono-utilisateur précédente (Pronote-iCal 0.2.0, ntfy, Scriptable) reste sur la branche `main`.

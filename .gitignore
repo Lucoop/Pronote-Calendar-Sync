@@ -1,22 +1,13 @@
-data/
 .env
+.env.*
+!.env.example
 __pycache__/
-*.pyc
-
-# Secrets et données personnelles
-.env
-data/
+*.py[cod]
+.venv/
+node_modules/
+*.log
 *.sqlite*
 *.db
-*.log
-*.zip
-qr.png
-
-# Python
-__pycache__/
-*.pyc
-.venv/
-
-# Editeurs
-.vscode/
-.idea/
+data/
+qr*.png
+dist/

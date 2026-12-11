@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0E13" />
+  <meta name="color-scheme" content="dark" />
+  <title>SyncP</title>
+  <link rel="icon" href="favicon.ico" sizes="32x32" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="logged-out">
+  <a class="skip-link" href="#view">Aller au contenu</a>
+  <!-- Fond de pixels animé, seulement sur la page de connexion -->
+  <div class="bg-blast" id="bg-blast" aria-hidden="true"></div>
+
+  <!-- En-tête : logo à gauche ; menu vertical à droite sur ordinateur, pilule à droite du logo sur mobile -->
+  <header class="topbar">
+    <a class="brand" href="#accueil" data-nav="accueil" aria-label="SyncP, accueil">
+      <img src="favicon.svg" alt="" width="22" height="22" />
+      <span>SyncP</span>
+    </a>
+    <nav class="rail" aria-label="Navigation principale">
+      <ul>
+        <li>
+          <a href="#accueil" class="rail-btn" data-view="accueil" aria-label="Accueil">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h12V9.5" /><path d="M10 20v-5h4v5" />
+            </svg>
+            <span class="rail-label" aria-hidden="true">Accueil</span>
+          </a>
+        </li>
+        <li>
+          <a href="#profil" class="rail-btn" data-view="profil" aria-label="Profil">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" /><path d="M4 20c0-3.6 3.6-6 8-6s8 2.4 8 6" />
+            </svg>
+            <span class="rail-label" aria-hidden="true">Profil</span>
+          </a>
+        </li>
+        <li>
+          <a href="#logs" class="rail-btn" data-view="logs" aria-label="Logs">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 6h11M9 12h11M9 18h11" /><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+            </svg>
+            <span class="rail-label" aria-hidden="true">Logs</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="view" class="content" tabindex="-1"></main>
+
+
+  <footer class="site-footer" id="footer"></footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/pixel-reveal.js"></script>
+  <script src="js/pixel-blast.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
