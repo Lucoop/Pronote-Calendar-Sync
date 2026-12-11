@@ -343,6 +343,7 @@ select:disabled { opacity: 0.5; }
 /* l'icône pixel paraît basse à côté du texte : on la remonte d'1 px (alignement optique) */
 .brand img { display: block; margin-top: -1px; }
 .rail-label { display: none; }
+.rail-pill { display: none; }
 
 /* ---------- Barre de navigation (droite ; en haut sur mobile) ---------- */
 .rail {
@@ -444,7 +445,8 @@ select:disabled { opacity: 0.5; }
     border-radius: 999px;
   }
   .rail ul { flex-direction: row; gap: 2px; }
-  .rail-btn { border-radius: 999px; transition: color 0.15s, background 0.15s, width 0.2s ease-out; }
+  .rail ul { position: relative; }
+  .rail-btn { border-radius: 999px; overflow: hidden; white-space: nowrap; }
   .rail-btn[aria-current="page"] {
     width: auto;
     display: flex;
@@ -453,7 +455,17 @@ select:disabled { opacity: 0.5; }
     padding: 0 var(--s-3) 0 10px;
   }
   .rail-btn[aria-current="page"] .rail-label { display: inline; font-size: var(--t-s); font-weight: 500; }
-  .rail-btn[aria-current="page"] { background: rgba(165, 164, 255, 0.14); }
+  /* fond de l'onglet actif : une pilule qui glisse d'un onglet à l'autre (app.js) */
+  .rail-pill.is-on {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: var(--rail-btn);
+    border-radius: 999px;
+    background: rgba(165, 164, 255, 0.14);
+    pointer-events: none;
+  }
   .rail-btn[aria-current="page"] .icon { filter: none; }
   .rail-btn::after { display: none; }   /* pas d'infobulle au toucher */
   .content {
@@ -723,7 +735,7 @@ code {
   .about-faq details p { padding: 0 var(--s-4) var(--s-4); }
 }
 
-/* ---------- Fond PixelBlast (page de connexion) ---------- */
+/* ---------- Fond PixelBlast (toutes les pages de SyncP, js/background.js) ---------- */
 .bg-blast {
   position: fixed;
   inset: 0;
@@ -732,15 +744,18 @@ code {
   opacity: 0;
   transition: opacity 0.4s ease-out;
 }
-.bg-blast.is-on { opacity: 0.8; }     /* discret : le formulaire reste lisible */
+.bg-blast.is-on { opacity: 0.8; }     /* discret : les cartes restent lisibles */
 .pixel-blast-container { overflow: hidden; }
 .pixel-blast-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* le contenu passe au-dessus du fond */
-.content, .site-footer { position: relative; z-index: 1; }   /* l'en-tête est déjà au-dessus (fixe ou collant) */
+.content, .about, .site-footer { position: relative; z-index: 1; }   /* l'en-tête est déjà au-dessus (fixe ou collant) */
 
 /* ---------- Changement de page : effet slider ---------- */
 /* la page qui entre ou sort ne doit jamais créer de défilement horizontal */
 body { overflow-x: clip; }
+/* sur ordi, la page qui arrive par le bas allonge un instant le document :
+   la place de la barre de défilement est réservée pour que rien ne bouge */
+@media (min-width: 641px) { html { scrollbar-gutter: stable; } }
 .view-ghost {
   position: fixed;
   z-index: 5;

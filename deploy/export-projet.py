@@ -34,7 +34,8 @@ def main():
         shutil.rmtree(OUT)
     (OUT / "js").mkdir(parents=True)
     (OUT / "index.html").write_text(html, encoding="utf-8")
-    for f in ("styles.css", "js/pixel-reveal.js", "js/projet.js",
+    for f in ("styles.css", "js/pixel-reveal.js", "js/pixel-blast.js",
+              "js/background.js", "js/projet.js",
               "favicon.ico", "favicon.svg", "apple-touch-icon.png"):
         shutil.copy(WEB / f, OUT / f)
     print(f"Page exportée dans {OUT}")

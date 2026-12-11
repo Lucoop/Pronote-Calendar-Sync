@@ -14,10 +14,11 @@
    Note: this deliberately ignores the OS "reduce motion" setting,
    because the pixel reveal was explicitly requested.
 
-   After a menu change, the elements already on screen sweep sideways in the
-   direction of the change instead (watch(elements, { sideways: ±1 })).
+   After a menu change, the elements already on screen sweep in the
+   direction of the change instead: sideways on mobile, vertically on desktop
+   (watch(elements, { menuDir: ±1, axis: "x" | "y" })).
 
-   API:  PixelReveal.watch(elements, { sideways })   PixelReveal.clear()
+   API:  PixelReveal.watch(elements, { menuDir, axis })   PixelReveal.clear()
    ========================================================= */
 
 const PixelReveal = (() => {
@@ -182,7 +183,7 @@ const PixelReveal = (() => {
       hits.forEach((e, k) => {
         const card = cards.find((c) => c.el === e.target);
         if (!card) return;
-        if (card.sideways) { card.axis = "x"; card.dir = card.sideways; }
+        if (card.menuDir) { card.axis = card.menuAxis; card.dir = card.menuDir; }
         else { card.axis = "y"; card.dir = scrollDir; }
         card.started = true;
         card.p = -k * STAGGER;
@@ -194,14 +195,15 @@ const PixelReveal = (() => {
     { rootMargin: "-4% 0px -4% 0px", threshold: [0, 0.25] }
   );
 
-  /* sideways : +1 (vers la droite) ou -1 après un changement de menu.
-     Seuls les éléments déjà à l'écran balaient sur le côté ; ceux qu'on
+  /* menuDir : +1 (vers la droite / le bas) ou -1 après un changement de menu,
+     axis : "x" (menu horizontal, mobile) ou "y" (menu vertical, ordi).
+     Seuls les éléments déjà à l'écran suivent le menu ; ceux qu'on
      découvre ensuite en faisant défiler suivent le défilement. */
-  function watch(elements, { sideways = 0 } = {}) {
+  function watch(elements, { menuDir = 0, axis = "x" } = {}) {
     for (const el of elements) {
       el.classList.add(HIDDEN);
-      const onScreen = sideways && el.getBoundingClientRect().top < innerHeight;
-      cards.push({ el, started: false, dir: 1, axis: "y", sideways: onScreen ? sideways : 0, p: 0, w: 0, h: 0, n: 0 });
+      const onScreen = menuDir && el.getBoundingClientRect().top < innerHeight;
+      cards.push({ el, started: false, dir: 1, axis: "y", menuDir: onScreen ? menuDir : 0, menuAxis: axis, p: 0, w: 0, h: 0, n: 0 });
       io.observe(el);
     }
   }
