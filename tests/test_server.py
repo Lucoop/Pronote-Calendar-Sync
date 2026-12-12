@@ -79,6 +79,19 @@ class Server(unittest.TestCase):
         self.assertIn("default-src 'self'", h["Content-Security-Policy"])
         self.assertEqual(self.client.request("/../syncp/db.py")[0], 404)
 
+    def test_assets_versioned(self):
+        """Les liens JS/CSS portent l'empreinte du fichier : une mise à jour change l'adresse."""
+        import hashlib, re
+        _, body, _ = self.client.request("/")
+        links = re.findall(rb'(?:src|href)="((?:js/)?[\w.-]+\.(?:js|css))\?v=(\w+)"', body)
+        names = {name for name, _ in links}
+        self.assertIn(b"styles.css", names)
+        self.assertIn(b"js/app.js", names)
+        for name, v in links:
+            digest = hashlib.sha256((WEB / name.decode()).read_bytes()).hexdigest()[:10]
+            self.assertEqual(v.decode(), digest)
+        self.assertEqual(self.client.request("/js/app.js?v=abc")[0], 200)
+
     def test_anonymous_refused(self):
         self.assertEqual(self.client.request("/api/me")[:2], (200, None))
         self.assertEqual(self.client.request("/api/logs")[0], 401)

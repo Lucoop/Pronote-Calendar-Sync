@@ -10,8 +10,11 @@ SyncP en ligne, prête à être envoyée par FTP sur l'hébergement OVH :
 
 import pathlib
 import shutil
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from syncp.server import versioned  # noqa: E402  (?v= sur les liens JS/CSS)
 WEB = ROOT / "web"
 OUT = ROOT / "dist" / "projects" / "syncp"
 APP = "https://syncp.todomika.fr"
@@ -33,6 +36,7 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "js").mkdir(parents=True)
+    html = versioned(html.encode("utf-8"), WEB).decode("utf-8")
     (OUT / "index.html").write_text(html, encoding="utf-8")
     for f in ("styles.css", "js/pixel-reveal.js", "js/pixel-blast.js",
               "js/background.js", "js/projet.js",

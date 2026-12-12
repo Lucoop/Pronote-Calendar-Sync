@@ -136,6 +136,25 @@ class App:
         return f"{COOKIE}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}"
 
 
+ASSET_LINK = re.compile(rb'(src|href)="((?:js/)?[\w.-]+\.(?:js|css))"')
+
+
+def versioned(html: bytes, root: Path) -> bytes:
+    """Ajoute ?v=<empreinte du fichier> aux liens JS et CSS d'une page.
+
+    Les navigateurs (et Cloudflare) gardent ces fichiers plusieurs heures : sans
+    numéro de version, une mise à jour mélangerait page neuve et anciens scripts.
+    L'empreinte change dès que le fichier change, donc l'adresse aussi.
+    """
+    def add(m):
+        f = root / m.group(2).decode()
+        if not f.is_file():
+            return m.group(0)
+        v = hashlib.sha256(f.read_bytes()).hexdigest()[:10].encode()
+        return m.group(1) + b'="' + m.group(2) + b"?v=" + v + b'"'
+    return ASSET_LINK.sub(add, html)
+
+
 def make_server(app: App, host="127.0.0.1", port=8080):
     class Handler(BaseHTTPRequestHandler):
         server_version = "SyncP"
@@ -288,6 +307,9 @@ def make_server(app: App, host="127.0.0.1", port=8080):
             ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
             if ctype.startswith("text/") or ctype.endswith("javascript"):
                 ctype += "; charset=utf-8"
-            self.send(200, target.read_bytes(), ctype, {"Cache-Control": "no-cache"})
+            body = target.read_bytes()
+            if target.suffix == ".html":
+                body = versioned(body, target.parent)
+            self.send(200, body, ctype, {"Cache-Control": "no-cache"})
 
     return ThreadingHTTPServer((host, port), Handler)
