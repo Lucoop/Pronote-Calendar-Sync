@@ -14,6 +14,9 @@
   --success: #4ADE80;
   --error: #FB7185;
 
+  /* Mouvement : une seule courbe pour toute l'interface (départ vif, arrêt très doux) */
+  --ease: cubic-bezier(0.3, 0, 0, 1);
+
   /* Espacements */
   --s-1: 4px;
   --s-2: 8px;
@@ -227,7 +230,7 @@ select:disabled { opacity: 0.5; }
   background: var(--border);
   position: relative;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s var(--ease);
 }
 .switch::after {
   content: "";
@@ -236,7 +239,7 @@ select:disabled { opacity: 0.5; }
   width: 16px; height: 16px;
   border-radius: 50%;
   background: var(--text);
-  transition: transform 0.15s;
+  transition: transform 0.15s var(--ease);
 }
 .switch:checked { background: var(--accent); }
 .switch:checked::after { transform: translateX(16px); background: var(--bg); }
@@ -263,9 +266,8 @@ select:disabled { opacity: 0.5; }
   border-radius: var(--r-sm);
   padding: var(--s-2) var(--s-4);
   cursor: pointer;
-  transition: transform 100ms ease-out, background 0.15s;
+  transition: transform 0.3s var(--ease), background 0.15s var(--ease);
 }
-.btn:active:not(:disabled) { transform: scale(0.97); }
 
 /* ---------- Journal ---------- */
 .log-day + .log-day { margin-top: var(--s-5); }
@@ -373,10 +375,10 @@ select:disabled { opacity: 0.5; }
   border-radius: var(--r-md);
   color: var(--text-2);
   text-decoration: none;
-  transition: color 0.15s, background 0.15s;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease), transform 0.3s var(--ease);
 }
 
-.rail-btn .icon { transition: filter 0.2s ease-out; }
+.rail-btn .icon { transition: filter 0.2s var(--ease); }
 /* page active : l'icône seule s'allume, sans fond ni barre */
 .rail-btn[aria-current="page"] { color: var(--accent); }
 .rail-btn[aria-current="page"] .icon {
@@ -399,7 +401,7 @@ select:disabled { opacity: 0.5; }
   border-radius: var(--r-sm);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s, transform 0.12s;
+  transition: opacity 0.12s var(--ease), transform 0.12s var(--ease);
 }
 .rail-btn:focus-visible::after {
   opacity: 1;
@@ -744,7 +746,7 @@ code {
   z-index: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.4s ease-out;
+  transition: opacity 0.4s var(--ease);
 }
 .bg-blast.is-on { opacity: 1; }        /* les cartes ont un fond plein : le texte reste lisible */
 .pixel-blast-container { overflow: hidden; }
@@ -814,6 +816,14 @@ a, button, summary, label, select, .file-pick { touch-action: manipulation; }
 .btn-secondary:active:not(:disabled),
 .file-pick:active,
 .about-faq summary:active { background: var(--surface-hover); }
+
+/* Appui : la commande s'enfonce légèrement (vite à l'appui, plus doucement au relâché). */
+.file-pick, .link-btn, .about-faq summary { transition: transform 0.3s var(--ease), background 0.15s var(--ease); }
+.btn:active:not(:disabled),
+.rail-btn:active,
+.link-btn:active,
+.file-pick:active { transform: scale(0.97); transition-duration: 0.15s; }
+.about-faq summary:active { transform: scale(0.98); transition-duration: 0.15s; }   /* grande ligne : moins */
 
 /* Safari zoome sur un champ en dessous de 16px : on les met à 16px au doigt. */
 @media (pointer: coarse) {

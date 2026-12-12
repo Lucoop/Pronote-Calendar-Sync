@@ -18,6 +18,10 @@
    direction of the change instead: sideways on mobile, vertically on desktop
    (watch(elements, { menuDir: ±1, axis: "x" | "y" })).
 
+   Cascade (data-px="rise", the log lines): elements shown together start
+   40 ms apart and, once revealed, settle by sliding 12 px in the reveal direction (skipped when the
+   OS asks for reduced motion, like the rest of the interface motion).
+
    API:  PixelReveal.watch(elements, { menuDir, axis })   PixelReveal.clear()
    ========================================================= */
 
@@ -31,6 +35,8 @@ const PixelReveal = (() => {
   const DRIFT_STEPS = 1;       // how many grid cells it steps
   const ORDER = 0.55;          // 1 = strict sweep, 0 = pure random noise
   const STAGGER = 0.12;        // progress delay between elements revealed together
+  const RISE_STAGGER = (0.04 * P_MAX) / BUILD_TIME;   // cascade : 40 ms entre deux lignes
+  const RISE = { duration: 300, easing: "cubic-bezier(0.3, 0, 0, 1)" };   // courbe commune
   const HIDDEN = "px-hidden";
 
   const canvas = document.createElement("canvas");
@@ -148,7 +154,12 @@ const PixelReveal = (() => {
     for (const card of cards) {
       if (!card.started || card.p >= P_MAX) continue;
       card.p = Math.min(P_MAX, card.p + (P_MAX / BUILD_TIME) * dt);
-      if (card.p >= 1) card.el.classList.remove(HIDDEN);
+      if (card.p >= 1 && card.el.classList.contains(HIDDEN)) {
+        card.el.classList.remove(HIDDEN);
+        if (card.el.dataset.px === "rise" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          card.el.animate([{ transform: `translate${card.axis === "x" ? "X" : "Y"}(${card.dir * 12}px)`, opacity: 0.4 }, { transform: "none", opacity: 1 }], RISE);
+        }
+      }
       if (card.p < P_MAX) {
         if (card.p > 0) drawCard(card);
         active = true;
@@ -186,7 +197,7 @@ const PixelReveal = (() => {
         if (card.menuDir) { card.axis = card.menuAxis; card.dir = card.menuDir; }
         else { card.axis = "y"; card.dir = scrollDir; }
         card.started = true;
-        card.p = -k * STAGGER;
+        card.p = -k * (card.el.dataset.px === "rise" ? RISE_STAGGER : STAGGER);
         card.w = 0;                       // rebuild grid for this direction
         io.unobserve(card.el);
       });

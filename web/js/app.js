@@ -269,7 +269,7 @@ function renderLogEntry(log) {
     detail = `De ${esc(formatTime(log.firstAt))} à ${esc(formatTime(log.at))}`;
   }
   return `
-    <li class="log ${t.cls}" data-px>
+    <li class="log ${t.cls}" data-px="rise">
       <time class="log-time" datetime="${esc(log.at)}">${esc(formatTime(log.at))}</time>
       <span class="log-icon" aria-hidden="true">${icon(t.icon)}</span>
       <div class="log-body">
@@ -615,7 +615,8 @@ let renderToken = 0;
    côte à côte dans l'ordre du menu (vers la droite → la nouvelle vient de la droite).
    Les pixels suivent la page, car l'apparition mesure les cartes à chaque image. */
 const MENU_ORDER = ["accueil", "profil", "logs"];
-const SLIDE = { duration: 300, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };   // ressort amorti, sans rebond
+const EASE = "cubic-bezier(0.3, 0, 0, 1)";   // courbe commune (comme --ease dans styles.css)
+const SLIDE = { duration: 300, easing: EASE };
 let previousView = null;
 let slide = null;   // { ghost, anims } de la transition en cours
 
@@ -666,8 +667,8 @@ function prepareSlide(dir) {
     const dist = dir * size;
     const move = (d) => `translate${axis}(${d}px)`;
     const anims = reduce
-      ? [ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: "forwards" }),
-         viewEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 })]
+      ? [ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: EASE, fill: "forwards" }),
+         viewEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: EASE })]
       : [ghost.animate([{ transform: "none" }, { transform: move(-dist), opacity: 0.4 }], { ...SLIDE, fill: "forwards" }),
          viewEl.animate([{ transform: move(dist) }, { transform: "none" }], SLIDE)];
     const current = { ghost, anims };
@@ -688,7 +689,7 @@ railList.prepend(railPill);
 const railBtns = [...document.querySelectorAll(".rail-btn")];
 let railView = null;
 let railAnims = [];
-const RAIL = { duration: 280, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
+const RAIL = { duration: 280, easing: EASE };
 
 /** Place la pilule sous l'onglet actif (sans animation). */
 function placeRailPill() {
@@ -726,7 +727,7 @@ function setActiveRail(view) {
     railAnims.push(railPill.animate(
       [{ width: `${pillFrom.w}px`, transform: pillFrom.x }, { width: railPill.style.width, transform: railPill.style.transform }], RAIL));
     const label = active?.querySelector(".rail-label");
-    if (label) railAnims.push(label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 80, easing: "ease-out", fill: "backwards" }));
+    if (label) railAnims.push(label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 80, easing: EASE, fill: "backwards" }));
   } else if (active) {
     // l'icône arrive du côté de l'ancienne (au-dessus ou en dessous) en s'allumant
     railAnims.push(active.querySelector(".icon").animate(
