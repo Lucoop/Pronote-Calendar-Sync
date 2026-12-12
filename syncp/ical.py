@@ -46,15 +46,18 @@ def ical(state, name="Pronote"):
     events = active(state["events"]) if state else []
     updated = state["updated_at"] if state else dt.datetime.now(dt.timezone.utc).isoformat()
     for e in events:
+        status = e.get("status", "")
+        title = f"{e['subject']} ({status})" if status else e["subject"]
+        about = "\n".join(x for x in (status, e["teacher"]) if x)
         lines += [
             "BEGIN:VEVENT",
             "UID:" + e["uid"] + "@syncp",
             "DTSTAMP:" + stamp(updated),
             "DTSTART:" + stamp(e["start"]),
             "DTEND:" + stamp(e["end"]),
-            "SUMMARY:" + escape(e["subject"]),
+            "SUMMARY:" + escape(title),
             "LOCATION:" + escape(e["room"]),
-            "DESCRIPTION:" + escape(e["teacher"]),
+            "DESCRIPTION:" + escape(about),
             "END:VEVENT",
         ]
     return ("\r\n".join(map(fold, lines + ["END:VCALENDAR"])) + "\r\n").encode()

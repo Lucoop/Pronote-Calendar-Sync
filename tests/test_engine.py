@@ -74,6 +74,30 @@ class Engine(unittest.TestCase):
         self.assertIn(b"DTSTART:20261123T080000Z", body)
         self.assertNotIn(b"BEGIN:VEVENT", ical(dict(events=events([lesson(canceled=True)]), updated_at=T.isoformat())))
 
+    def test_special_lessons_kept_with_label(self):
+        """Une sortie pédagogique est « annulée » dans Pronote mais reste dans le calendrier."""
+        rows = [lesson(canceled=True, status="Sortie pédagogique"),
+                lesson(day=24, status="Cours exceptionnel"),
+                lesson(day=25, canceled=True, status="Prof. absent"),
+                lesson(day=26, canceled=True, status="Cours annulé")]
+        body = ical(dict(events=events(rows), updated_at=T.isoformat())).decode()
+        self.assertIn("SUMMARY:Mathématiques (Sortie pédagogique)", body)
+        self.assertIn("SUMMARY:Mathématiques (Cours exceptionnel)", body)
+        self.assertEqual(body.count("BEGIN:VEVENT"), 2)
+
+    def test_outing_logged_with_its_label(self):
+        a = events([lesson()])
+        b = events([lesson(canceled=True, status="Sortie pédagogique")], a)
+        c = changes(a, b, T)
+        self.assertEqual([(x["kind"], x["after"]) for x in c], [("Sortie pédagogique", "Sortie pédagogique")])
+        # ancien enregistrement : cours annulé sans étiquette, puis l'étiquette arrive
+        old = events([lesson(canceled=True)])
+        self.assertEqual(changes(old, events([lesson(canceled=True, status="Sortie pédagogique")], old), T)[0]["kind"],
+                         "Sortie pédagogique")
+        # la salle change : une seule ligne, pas de doublon avec l'étiquette
+        d = events([dict(lesson(), room="A112", status="Changement de salle")], a)
+        self.assertEqual([x["kind"] for x in changes(a, d, T)], ["Changement de salle"])
+
 
 if __name__ == "__main__":
     unittest.main()

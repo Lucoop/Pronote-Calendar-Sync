@@ -61,7 +61,8 @@ def normalize(rows, t):
             raise ValueError("outside window")
         if not isinstance(r.get("canceled", False), bool):
             raise ValueError("invalid cancellation")
-        e = {k: str(r.get(k) or "") for k in ("subject", "room", "teacher", "group")}
+        # status : l'étiquette Pronote du cours (« Sortie pédagogique », « Cours exceptionnel »…)
+        e = {k: str(r.get(k) or "").strip() for k in ("subject", "room", "teacher", "group", "status")}
         if not e["subject"]:
             raise ValueError("missing subject")
         e.update(
@@ -108,8 +109,19 @@ def reconcile(old, rows):
     return sorted(result, key=lambda e: (e["start"], e["uid"]))
 
 
+def removed(e):
+    """Cours vraiment supprimé (annulé, professeur absent…) : retiré du calendrier.
+
+    Pronote marque aussi « annulés » des cours remplacés par autre chose, comme
+    une sortie pédagogique : ceux-là restent, avec leur étiquette.
+    """
+    status = e.get("status", "").lower()
+    return e["canceled"] and (not status or "annul" in status or "absent" in status)
+
+
 def active(rows):
-    return [e for e in rows if not e["canceled"]]
+    """Cours affichés dans le calendrier."""
+    return [e for e in rows if not removed(e)]
 
 
 def suspicious_empty_week(old, rows, start):
@@ -145,21 +157,22 @@ def changes(old, new, t):
         if a == b:
             continue
         if a is None:
-            if not b["canceled"]:
-                add(b, "Cours ajouté", "—", _hours(b))
+            if not removed(b):
+                add(b, b["status"] or "Cours ajouté", "—", _hours(b))
             continue
         if b is None:
-            if not a["canceled"]:
+            if not removed(a):
                 add(a, "Cours supprimé", _hours(a), "Supprimé")
             continue
-        if b["canceled"] != a["canceled"]:
-            if b["canceled"]:
-                add(b, "Cours annulé", _hours(a), "Annulé")
+        if removed(b) != removed(a):
+            if removed(b):
+                add(b, "Cours annulé", _hours(a), b["status"] or "Annulé")
             else:
-                add(b, "Cours rétabli", "Annulé", _hours(b))
+                add(b, b["status"] or "Cours rétabli", "Annulé", _hours(b))
             continue
-        if b["canceled"]:
+        if removed(b):
             continue
+        logged = len(out)
         if (a["start"], a["end"]) != (b["start"], b["end"]):
             if local_date(a["start"]) != local_date(b["start"]):
                 fmt = lambda e: dt.datetime.fromisoformat(e["start"]).astimezone(TZ).strftime("%d/%m ") + _hours(e)
@@ -170,4 +183,7 @@ def changes(old, new, t):
             add(b, "Changement de salle", a["room"] or "—", b["room"] or "—")
         if a["teacher"] != b["teacher"]:
             add(b, "Changement d'enseignant", a["teacher"] or "—", b["teacher"] or "—")
+        # nouvelle étiquette (sortie pédagogique, cours exceptionnel…) sans autre changement noté
+        if len(out) == logged and b["status"] and a.get("status", "") != b["status"]:
+            add(b, b["status"], a.get("status") or "Cours normal", b["status"])
     return sorted(out, key=lambda c: c["courseAt"])

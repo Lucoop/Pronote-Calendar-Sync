@@ -134,6 +134,15 @@ def _names(lesson, plural, singular):
     return ", ".join(getattr(lesson, plural, []) or []) or str(getattr(lesson, singular, "") or "")
 
 
+def _status(lesson):
+    """Étiquette affichée par Pronote sur le cours (« Sortie pédagogique »,
+    « Cours exceptionnel », « Prof. absent »…), ou "" pour un cours normal."""
+    status = str(getattr(lesson, "status", "") or "").strip()
+    if not status and getattr(lesson, "outing", False):
+        status = "Sortie pédagogique"
+    return status
+
+
 class PronoteProvider:
     demo = False
 
@@ -192,6 +201,7 @@ class PronoteProvider:
                     teacher=_names(l, "teacher_names", "teacher_name"),
                     group=_names(l, "group_names", "group_name"),
                     canceled=bool(l.canceled),
+                    status=_status(l),
                 ))
         return rows, client.export_credentials()
 
@@ -241,11 +251,14 @@ class DemoProvider:
                                  room=room, teacher=teacher, group="", canceled=False))
         if n > 1:  # à partir de la 2e synchro, une petite modification au hasard
             r = rows[rnd.randrange(len(rows))]
-            choice = rnd.choice(["room", "cancel", "teacher"])
+            choice = rnd.choice(["room", "cancel", "teacher", "outing"])
             if choice == "room":
                 r["room"] = rnd.choice(["A112", "B310", "C007"])
             elif choice == "cancel":
                 r["canceled"] = True
+            elif choice == "outing":
+                r["canceled"] = True
+                r["status"] = "Sortie pédagogique"
             else:
                 r["teacher"] = "M. Remplaçant"
         return rows, {**creds, "n": n}
