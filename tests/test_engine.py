@@ -37,6 +37,16 @@ class Engine(unittest.TestCase):
         b = events([lesson(hour=10)], a)
         self.assertEqual(a[0]["uid"], b[0]["uid"])
 
+    def test_room_change_pair_stable(self):
+        # Pronote envoie l'ancien cours annulé et le nouveau à la même heure
+        old_room = {**lesson(canceled=True, status="Cours annulé"), "room": "H103"}
+        new_room = {**lesson(status="Changement de salle"), "room": "H07"}
+        a = events([old_room, new_room])
+        for rows in ([old_room, new_room], [new_room, old_room]):
+            b = events(rows, a)
+            self.assertEqual({e["room"]: e["uid"] for e in a}, {e["room"]: e["uid"] for e in b})
+            self.assertEqual(changes(a, b, T), [])
+
     def test_changes_room_time_cancel(self):
         a = events([lesson(), lesson(day=24, hour=8, teacher="X")])
         room = dict(lesson(), room="A112")

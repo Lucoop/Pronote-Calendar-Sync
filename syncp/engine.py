@@ -86,13 +86,26 @@ def reconcile(old, rows):
     def key(e):
         return (e["subject"], e["group"], e["start"])
 
-    for r in rows:
-        matches = [e for e in pool if key(e) == key(r)]
-        if len(matches) == 1:
-            pool.remove(matches[0])
-            result.append({**r, "uid": matches[0]["uid"]})
-        else:
-            pending.append(r)
+    # Plusieurs cours peuvent partager la même clé : Pronote envoie par exemple
+    # l'ancien cours annulé et le nouveau quand la salle change. On les apparie
+    # alors au plus ressemblant, pour garder le même UID d'une synchro à l'autre.
+    def likeness(a, b):
+        return sum(a.get(f) == b.get(f) for f in ("room", "teacher", "end", "canceled", "status"))
+
+    for k in dict.fromkeys(key(r) for r in rows):
+        news = [r for r in rows if key(r) == k]
+        olds = [e for e in pool if key(e) == k]
+        pairs = sorted(((likeness(r, e), i, j) for i, r in enumerate(news) for j, e in enumerate(olds)),
+                       key=lambda p: (-p[0], p[1], p[2]))
+        used_new, used_old = set(), set()
+        for _, i, j in pairs:
+            if i in used_new or j in used_old:
+                continue
+            used_new.add(i)
+            used_old.add(j)
+            pool.remove(olds[j])
+            result.append({**news[i], "uid": olds[j]["uid"]})
+        pending += [r for i, r in enumerate(news) if i not in used_new]
 
     def day_key(e):
         return (e["subject"], e["group"], local_date(e["start"]))
