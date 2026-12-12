@@ -492,11 +492,13 @@ select:disabled { opacity: 0.5; }
 body.logged-out .rail { display: none; }
 
 .intro { margin-top: calc(var(--s-3) * -1); }
+/* texte hors carte, sur le fond animé : en blanc pour rester lisible */
+.muted.intro { color: var(--text); }
 .view-title:has(+ .intro) { text-align: center; }
 
 .btn-secondary {
   color: var(--text);
-  background: transparent;
+  background: var(--surface);   /* opaque : lisible sur le fond animé */
   border: 1px solid var(--border);
 }
 .btn-danger {
@@ -668,7 +670,7 @@ code {
 .about-lead {
   margin-top: var(--s-5);
   font-size: var(--t-l);
-  color: var(--text-2);
+  color: var(--text);          /* blanc : posé directement sur le fond animé */
   max-width: 560px;
 }
 .about-cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
@@ -749,6 +751,12 @@ code {
 .pixel-blast-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* le contenu passe au-dessus du fond */
 .content, .about, .site-footer { position: relative; z-index: 1; }   /* l'en-tête est déjà au-dessus (fixe ou collant) */
+
+/* Texte posé directement sur le fond animé : un halo de la couleur du fond
+   détache les lettres des pixels (ce n'est pas une ombre visible). */
+.about-hero h1, .about-lead, .section-title, .view-title, .muted.intro {
+  text-shadow: 0 0 2px var(--bg), 0 0 8px var(--bg), 0 0 16px var(--bg);
+}
 
 /* ---------- Changement de page : effet slider ---------- */
 /* la page qui entre ou sort ne doit jamais créer de défilement horizontal */
