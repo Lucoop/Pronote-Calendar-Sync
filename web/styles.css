@@ -752,10 +752,21 @@ code {
 /* le contenu passe au-dessus du fond */
 .content, .about, .site-footer { position: relative; z-index: 1; }   /* l'en-tête est déjà au-dessus (fixe ou collant) */
 
-/* Texte posé directement sur le fond animé : un halo de la couleur du fond
-   détache les lettres des pixels (ce n'est pas une ombre visible). */
-.about-hero h1, .about-lead, .section-title, .view-title, .muted.intro {
-  text-shadow: 0 0 2px var(--bg), 0 0 8px var(--bg), 0 0 16px var(--bg);
+/* Texte d'intro posé sur le fond animé : une plaque unie de la couleur de la page
+   passe derrière, pour que les pixels ne gênent pas la lecture. Les marges
+   négatives gardent le texte exactement à sa place. */
+.about-hero {
+  background: var(--bg);
+  border-radius: var(--r-lg);
+  padding: var(--s-5);
+  margin: calc(var(--s-5) * -1);
+}
+.muted.intro {
+  background: var(--bg);
+  border-radius: var(--r-lg);
+  padding: var(--s-3) var(--s-4);
+  margin-left: calc(var(--s-4) * -1);
+  margin-right: calc(var(--s-4) * -1);
 }
 
 /* ---------- Changement de page : effet slider ---------- */
