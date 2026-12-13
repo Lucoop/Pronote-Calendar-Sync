@@ -5,6 +5,7 @@ Variables d'environnement :
   HOST / PORT    adresse d'écoute                           défaut : 127.0.0.1 / 8080
   PUBLIC_URL     adresse publique du site                   défaut : http://localhost:8080
   TRUST_PROXY    1 si derrière Cloudflare Tunnel            défaut : 0
+  OLD_HOSTS      anciennes adresses (virgules) : iCal servi, reste redirigé   défaut : aucune
   PRONOTE_HOSTS  domaines Pronote autorisés (virgules)      défaut : index-education.net
   DEMO           1 = faux Pronote, base séparée             défaut : 0
 """
@@ -76,10 +77,11 @@ def main():
     port = int(os.getenv("PORT", "8080"))
     app = App(db, box, provider, syncer, WEB_DIR,
               os.getenv("PUBLIC_URL", f"http://localhost:{port}"),
-              trust_proxy=os.getenv("TRUST_PROXY", "0") == "1")
+              trust_proxy=os.getenv("TRUST_PROXY", "0") == "1",
+              old_hosts=[h.strip() for h in os.getenv("OLD_HOSTS", "").split(",") if h.strip()])
     server = make_server(app, os.getenv("HOST", "127.0.0.1"), port)
     threading.Thread(target=syncer.run_forever, daemon=True).start()
-    logging.getLogger("syncp").info("SyncP démarré sur %s (démo=%s)", app.public_url, demo)
+    logging.getLogger("syncp").info("Cloche démarré sur %s (démo=%s)", app.public_url, demo)
     server.serve_forever()
 
 

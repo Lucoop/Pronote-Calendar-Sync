@@ -27,7 +27,7 @@ class NeedsAccountPin(LoginError):
 
 
 ACCOUNT_PIN_RE = re.compile(r"[0-9A-Za-z]{4,16}")
-DEVICE_NAME = "SyncP"
+DEVICE_NAME = "Cloche"
 
 
 def check_account_pin(account_pin):
@@ -151,7 +151,7 @@ class PronoteProvider:
 
     def login(self, qr: dict, pin: str, account_pin: str = None) -> Account:
         """Double authentification : si le compte a un code personnel, Pronote le
-        demande une fois pour enregistrer SyncP comme appareil de confiance (son
+        demande une fois pour enregistrer Cloche comme appareil de confiance (son
         identifiant est gardé dans creds). Le code lui-même n'est pas conservé."""
         import pronotepy
         from pronotepy.exceptions import QRCodeDecryptError, MFAError

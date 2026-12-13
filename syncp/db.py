@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS users (
     ical_token  BLOB NOT NULL,             -- jeton du lien iCal, chiffré (pour l'afficher)
     needs_login INTEGER NOT NULL DEFAULT 0,
     state       TEXT,                      -- cours de la fenêtre courante (JSON)
-    created_at  TEXT NOT NULL
+    created_at  TEXT NOT NULL,
+    prefs       TEXT                       -- réglages d'affichage du calendrier (JSON)
 );
 CREATE TABLE IF NOT EXISTS sessions (
     hash        TEXT PRIMARY KEY,
@@ -51,6 +52,9 @@ class Database:
         self._write = threading.Lock()
         with self.connect() as c:
             c.executescript(SCHEMA)
+            # bases créées avant les réglages d'affichage (2026-12-13)
+            if "prefs" not in {r["name"] for r in c.execute("PRAGMA table_info(users)")}:
+                c.execute("ALTER TABLE users ADD COLUMN prefs TEXT")
 
     @contextmanager
     def connect(self):
@@ -119,6 +123,13 @@ class Database:
         with self._write, self.connect() as c:
             c.execute("UPDATE users SET state=? WHERE id=?", (canonical(state), user_id))
             self._insert_logs(c, user_id, logs)
+
+    def prefs(self, user_id):
+        row = self.user(user_id)
+        return json.loads(row["prefs"]) if row and row["prefs"] else {}
+
+    def set_prefs(self, user_id, prefs):
+        self._run("UPDATE users SET prefs=? WHERE id=?", (canonical(prefs), user_id))
 
     def delete_user(self, user_id):
         self._run("DELETE FROM users WHERE id=?", (user_id,))

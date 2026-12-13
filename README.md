@@ -1,4 +1,6 @@
-# SyncP — 0.4.0-dev (branche `develop/cloud`)
+# Cloche — 0.4.0-dev (branche `develop/cloud`)
+
+**Cloche — edt dans ton calendrier** (anciennement SyncP ; le code, le dossier `syncp/` et les noms techniques gardent l'ancien nom). En ligne sur https://cloche.todomika.fr.
 
 Ton emploi du temps Pronote en abonnement calendrier, pour plusieurs élèves. Pensé pour l'iPhone, le lien marche aussi dans Google Agenda et les autres agendas.
 Tout tourne sur un ordinateur de la maison ; aucun service payant.
@@ -8,6 +10,7 @@ Tout tourne sur un ordinateur de la maison ; aucun service payant.
 1. L'élève ouvre le site, prend en photo le QR code « application mobile » de Pronote et tape son code à 4 chiffres.
 2. Le serveur se connecte à Pronote avec ce QR code. **Aucun mot de passe n'est demandé ni stocké** : seul le jeton de reconnexion renvoyé par Pronote est gardé, chiffré.
 3. Le site affiche un lien iCal personnel (`webcal://…/ical/<jeton>.ics`). Sur iPhone : « S'abonner ».
+   Sur la page Profil, l'élève règle l'affichage (cours annulés gardés ou non, étiquettes des cours spéciaux, majuscules, salle dans le titre, alertes) avec un aperçu d'une journée ; le fichier `.ics` suit ces réglages.
 4. Le serveur récupère l'emploi du temps 89 fois par semaine (semaine courante + suivante) et met le calendrier à jour. iOS vient le relire quand il le décide.
 
 Le compte Pronote sert de connexion au site : pas d'email, pas de Supabase.
@@ -36,7 +39,7 @@ docker compose logs --tail=30 syncp
 
 - `data/syncp.sqlite` : comptes, cours, logs. `data/secret.key` : clé de chiffrement. **Sauvegarder les deux, séparément** : sans la clé, les jetons Pronote sont illisibles (il suffit alors que chacun se reconnecte).
 - Le site n'écoute que sur `127.0.0.1:8080`. L'accès depuis internet passe par Cloudflare Tunnel (service `cloudflared`), sans ouvrir de port sur la box.
-- Dans Cloudflare Zero Trust > Networks > Tunnels : créer un tunnel, copier son jeton dans `.env`, puis ajouter l'adresse publique `syncp.todomika.fr` → `http://syncp:8080`. **Ne pas** ajouter de règle Cloudflare Access (chaque connexion Access compte dans la limite gratuite de 50).
+- Dans Cloudflare Zero Trust > Networks > Tunnels : créer un tunnel, copier son jeton dans `.env`, puis ajouter l'adresse publique `cloche.todomika.fr` → `http://syncp:8080` (et garder `syncp.todomika.fr`, l'ancienne adresse, pour les liens déjà abonnés : `OLD_HOSTS` dans `.env`). **Ne pas** ajouter de règle Cloudflare Access (chaque connexion Access compte dans la limite gratuite de 50).
 
 ## Branches et mise à jour automatique
 
@@ -129,7 +132,7 @@ docker compose start syncp
 | `syncp/secrets_box.py` | chiffrement |
 | `syncp/ical.py` | fichier .ics |
 | `syncp/server.py` | site, API, calendriers |
-| `web/` | le site SyncP |
+| `web/` | le site Cloche |
 | `tests/` | tests |
 
 La version mono-utilisateur précédente (Pronote-iCal 0.2.0, ntfy, Scriptable) reste sur la branche `main`.

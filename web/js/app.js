@@ -1,6 +1,7 @@
 /* =========================================================
-   SyncP — rendu des vues & navigation
-   Dépend de : data.js (données), pixel-reveal.js (animation)
+   Cloche — rendu des vues & navigation
+   Dépend de : data.js (données), pixel-reveal.js (animation),
+   calendar-preview.js (aperçu du calendrier)
    ========================================================= */
 
 const VIEWS = {
@@ -213,6 +214,90 @@ function bindSettings() {
   });
 }
 
+/* ---------- Affichage du calendrier ---------- */
+
+let profileLessons = [];      // cours chargés avec la page Profil, pour l'aperçu
+
+const CAL_SWITCHES = [
+  ["canceled", "Cours annulés et profs absents", "Les garder dans le calendrier, avec la raison"],
+  ["labels", "Cours spéciaux", "Écrire « Sortie pédagogique », « Cours exceptionnel »… à côté de la matière"],
+  ["upper", "Matières en majuscules", "Comme dans Pronote"],
+  ["room", "Salle dans le titre", "Visible même là où la salle n'est pas affichée"],
+];
+const CAL_SLIDERS = [
+  ["firstAlarm", "Alerte avant le premier cours", 120, 15],
+  ["alarm", "Alerte avant chaque cours", 30, 5],
+];
+
+const alarmText = (min) => (min ? CalendarPreview.duration(min) : "Aucune");
+
+function renderCalendarPrefs() {
+  const p = currentUser.prefs;
+  const switches = CAL_SWITCHES.map(([key, label, hint]) => `
+        <div class="setting">
+          <div class="setting-text">
+            <label for="cal-${key}">${esc(label)}</label>
+            <p class="muted">${esc(hint)}</p>
+          </div>
+          <input type="checkbox" class="switch" id="cal-${key}" name="${key}" ${p[key] ? "checked" : ""} />
+        </div>`).join("");
+  const sliders = CAL_SLIDERS.map(([key, label, max, step]) => `
+        <div class="setting setting-range">
+          <div class="setting-text">
+            <label for="cal-${key}">${esc(label)}</label>
+            <output for="cal-${key}" id="out-${key}">${esc(alarmText(p[key]))}</output>
+          </div>
+          <input type="range" id="cal-${key}" name="${key}" min="0" max="${max}" step="${step}" value="${p[key]}" />
+        </div>`).join("");
+  return `
+    <h2 class="section-title" id="h-display">Affichage du calendrier</h2>
+    <section class="card cal-card" data-px aria-labelledby="h-display">
+      <div class="cal" id="cal-preview" aria-label="Aperçu d'une journée dans ton calendrier"></div>
+      <form class="cal-opts" id="cal-form" novalidate>
+        ${switches}
+        ${sliders}
+        <p class="note cal-ios" id="cal-ios"${p.alarm || p.firstAlarm ? "" : " hidden"}>Sur iPhone, désactive « Supprimer les alarmes » dans les réglages de l'abonnement, sinon iOS n'affiche pas les alertes.</p>
+        <p class="save-status" id="cal-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>`;
+}
+
+function bindCalendarPrefs() {
+  const form = document.getElementById("cal-form");
+  const status = document.getElementById("cal-status");
+  const preview = CalendarPreview.mount(document.getElementById("cal-preview"), profileLessons, { tz: tz() });
+  const read = () => {
+    const p = {};
+    for (const [key] of CAL_SWITCHES) p[key] = form.elements[key].checked;
+    for (const [key] of CAL_SLIDERS) {
+      p[key] = Number(form.elements[key].value);
+      document.getElementById(`out-${key}`).textContent = alarmText(p[key]);
+    }
+    return p;
+  };
+  preview.update(read());
+
+  let timer = null, saving = Promise.resolve();
+  form.addEventListener("input", () => {
+    const prefs = read();
+    preview.update(prefs);                       // l'aperçu suit tout de suite
+    document.getElementById("cal-ios").hidden = !(prefs.alarm || prefs.firstAlarm);
+    setStatus(status, "");
+    clearTimeout(timer);
+    timer = setTimeout(() => {                   // puis enregistrement, une fois le curseur posé
+      saving = saving.then(async () => {
+        try {
+          currentUser = await savePrefs(prefs);
+          if (document.body.contains(status)) setStatus(status, "Enregistré : ton calendrier changera à sa prochaine mise à jour", true);
+        } catch (e) {
+          if (document.body.contains(status)) setStatus(status, e.message, false);
+        }
+      });
+    }, 450);
+  });
+  form.addEventListener("submit", (e) => e.preventDefault());
+}
+
 /* ---------- Logs ---------- */
 
 async function renderLogs() {
@@ -292,6 +377,10 @@ function reloginBanner() {
 
 async function renderProfile() {
   const u = currentUser;
+  try { profileLessons = await getLessons(); } catch (e) {
+    if (e.status === 401) throw e;
+    profileLessons = [];
+  }
   return `
     <h1 class="view-title" tabindex="-1">Profil</h1>
     ${reloginBanner()}
@@ -312,6 +401,8 @@ async function renderProfile() {
         <button type="button" class="link-btn" id="rotate-ical" data-confirm="Confirmer : l'ancien lien ne marchera plus">Créer un nouveau lien</button></p>
       <p class="save-status" id="ical-status" role="status" aria-live="polite"></p>
     </section>
+
+    ${renderCalendarPrefs()}
 
     ${renderSettings()}
 
@@ -347,6 +438,7 @@ function confirmButton(btn, action) {
 
 function bindProfile() {
   bindSettings();
+  bindCalendarPrefs();
   const icalStatus = document.getElementById("ical-status");
   const accountStatus = document.getElementById("account-status");
 
@@ -407,10 +499,8 @@ async function renderLogin() {
           <p class="step-title" id="qr-title">Récupère ton QR code Pronote</p>
           <p class="muted">Sur un ordinateur, connecte-toi à Pronote et clique sur l'icône QR code en haut de la page, puis choisis un code à 4 chiffres. Prends le QR code en photo, fais une capture d'écran, ou copie-le et colle-le ici. Il n'est valable que quelques minutes.</p>
           <div class="qr-actions">
-            <label class="file-pick">
-              <input type="file" id="qr-file" accept="image/*" aria-labelledby="qr-title" />
-              <span>Choisir une photo</span>
-            </label>
+            <button type="button" class="file-pick" id="qr-pick">Choisir une photo</button>
+            <input type="file" id="qr-file" class="file-input" accept="image/*" tabindex="-1" aria-hidden="true" />
             <button type="button" class="file-pick" id="qr-paste">Coller le QR code</button>
           </div>
           <p class="qr-state" id="qr-state" aria-live="polite"></p>
@@ -426,7 +516,7 @@ async function renderLogin() {
         </li>
         <li id="mfa-step" hidden>
           <label class="step-title" for="account-pin">Entre ton code personnel Pronote</label>
-          <p class="muted">Ton compte a la double authentification. Ce code sert une seule fois, à enregistrer SyncP comme appareil de confiance : il n'est pas conservé.</p>
+          <p class="muted">Ton compte a la double authentification. Ce code sert une seule fois, à enregistrer Cloche comme appareil de confiance : il n'est pas conservé.</p>
           <input type="password" id="account-pin" class="pin" inputmode="numeric" maxlength="16" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="go" />
         </li>
       </ol>
@@ -502,6 +592,13 @@ function bindLogin() {
     changed();
   }
 
+  /* Bouton → sélecteur de fichier. Sur iPhone, après avoir annulé le choix
+     (Photothèque / Prendre une photo / Choisir le fichier), l'ancien <label>
+     n'ouvrait plus rien : le bouton rouvre maintenant le sélecteur à chaque fois. */
+  document.getElementById("qr-pick").addEventListener("click", () => {
+    file.value = "";
+    file.click();
+  });
   file.addEventListener("change", () => {
     if (file.files[0]) setImage(file.files[0], file.files[0].name);
   });
@@ -805,7 +902,8 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
   if (BINDERS[view] && viewEl.querySelector("form, button")) BINDERS[view]();
   // pixels : dans le sens du changement de menu (côté sur mobile, vertical sur ordi) ;
   // sans changement de menu, de haut en bas (défilement)
-  PixelReveal.watch(viewEl.querySelectorAll("[data-px]"), { menuDir: dir, axis: slideAxis() === "X" ? "x" : "y" });
+  // sur téléphone, tous les blocs apparaissent d'un coup, sans attendre le défilement
+  PixelReveal.watch(viewEl.querySelectorAll("[data-px]"), { menuDir: dir, axis: slideAxis() === "X" ? "x" : "y", all: MOBILE.matches });
   startSlide();
 
   if (focus) {
@@ -822,6 +920,12 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   navigateTo(link.dataset.view || link.dataset.nav);
 });
+
+/* Téléphone : le logo disparaît dès qu'on descend et revient tout en haut de la page.
+   Le menu, lui, reste flottant. */
+const onTopbarScroll = () => document.body.classList.toggle("is-scrolled", scrollY > 8);
+addEventListener("scroll", onTopbarScroll, { passive: true });
+onTopbarScroll();
 
 addEventListener("popstate", () => navigateTo(location.hash.slice(1), { focus: false }));
 
@@ -850,7 +954,7 @@ async function start() {
   try {
     [serverInfo, currentUser] = await Promise.all([getServerInfo(), getCurrentUser()]);
   } catch {
-    viewEl.innerHTML = `<div class="card"><p class="empty">Le serveur SyncP ne répond pas. Réessaie dans un instant.</p></div>`;
+    viewEl.innerHTML = `<div class="card"><p class="empty">Le serveur Cloche ne répond pas. Réessaie dans un instant.</p></div>`;
     return;
   }
   started = true;

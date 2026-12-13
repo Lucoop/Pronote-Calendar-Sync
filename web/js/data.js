@@ -1,12 +1,12 @@
 /* =========================================================
-   Couche de données — SyncP
+   Couche de données — Cloche
    ---------------------------------------------------------
    Toutes les données viennent du serveur Python (API /api/...).
    Le rendu (app.js) n'appelle que les fonctions ci-dessous.
    ========================================================= */
 
 const APP_CONFIG = {
-  name: "SyncP",
+  name: "Cloche",
   version: "v0.4.0",
   // Page explicative du projet : web/projet.html, publiée sur todomika.fr
   // par deploy/export-projet.py.
@@ -14,7 +14,7 @@ const APP_CONFIG = {
   // Site principal.
   mainSiteUrl: "https://todomika.fr",
   githubUrl: "https://github.com/Lucoop/Pronote-Calendar-Sync",
-  storageKey: "syncp:settings",
+  storageKey: "syncp:settings",                 // nom d'origine gardé : réglages conservés
   legacyStorageKey: "pronote-cloud:settings",   // ancien nom, relu une fois
 };
 
@@ -103,6 +103,16 @@ async function logout() {
 /** Nouveau lien iCal : l'ancien cesse de fonctionner. */
 async function rotateIcal() {
   return api("/api/ical/rotate", {});
+}
+
+/** Cours enregistrés (fenêtre de 2 semaines), pour l'aperçu du calendrier. */
+async function getLessons() {
+  return api("/api/lessons");
+}
+
+/** Réglages d'affichage du calendrier (enregistrés sur le serveur, utilisés pour le lien iCal). */
+async function savePrefs(prefs) {
+  return api("/api/prefs", { prefs });
 }
 
 async function deleteAccount() {

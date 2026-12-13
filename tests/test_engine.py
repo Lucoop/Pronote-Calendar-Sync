@@ -2,7 +2,7 @@ import datetime as dt
 import unittest
 
 from syncp.engine import TZ, changes, normalize, reconcile, scheduled, suspicious_empty_week, window
-from syncp.ical import ical
+from syncp.ical import clean_prefs, ical, soften
 
 T = dt.datetime(2026, 11, 23, 5, tzinfo=TZ)  # lundi
 
@@ -107,6 +107,43 @@ class Engine(unittest.TestCase):
         # la salle change : une seule ligne, pas de doublon avec l'étiquette
         d = events([dict(lesson(), room="A112", status="Changement de salle")], a)
         self.assertEqual([x["kind"] for x in changes(a, d, T)], ["Changement de salle"])
+
+    def test_display_prefs(self):
+        rows = [dict(lesson(hour=8), subject="HISTOIRE-GEOGRAPHIE"),
+                dict(lesson(hour=10), subject="ANGLAIS LV1", canceled=True, status="Prof. absent"),
+                lesson(hour=11, status="Cours exceptionnel"),
+                lesson(day=24, hour=9, canceled=True, status="Cours annulé"),
+                lesson(day=24, hour=13)]
+        state = dict(events=events(rows), updated_at=T.isoformat())
+        body = lambda **p: ical(state, prefs=p).decode()
+
+        # par défaut : comme avant (cours annulés retirés, étiquettes, majuscules, sans alerte)
+        default = body()
+        self.assertEqual(default.count("BEGIN:VEVENT"), 3)
+        self.assertNotIn("VALARM", default)
+        self.assertIn("SUMMARY:HISTOIRE-GEOGRAPHIE\r\n", default)
+
+        kept = body(canceled=True, labels=False, upper=False, room=True)
+        self.assertEqual(kept.count("BEGIN:VEVENT"), 5)
+        self.assertIn("SUMMARY:Anglais LV1 (Prof. absent) · B204", kept)   # annulé : toujours signalé
+        self.assertIn("SUMMARY:Mathématiques · B204", kept)                 # étiquette spéciale masquée
+        self.assertIn("SUMMARY:Histoire-geographie · B204", kept)
+
+        # alertes : premier vrai cours de chaque jour (pas le cours annulé de 9 h le 24)
+        alarms = body(canceled=True, firstAlarm=60, alarm=5)
+        self.assertEqual(alarms.count("TRIGGER:-PT60M"), 2)
+        self.assertEqual(alarms.count("TRIGGER:-PT5M"), 3)                 # pas sur les cours annulés
+        self.assertIn("DESCRIPTION:Premier cours : HISTOIRE-GEOGRAPHIE", alarms)
+        same = body(firstAlarm=15, alarm=15)
+        self.assertEqual(same.count("TRIGGER:-PT15M"), 3)                  # une seule alerte quand elles coïncident
+
+    def test_prefs_validated(self):
+        self.assertEqual(clean_prefs({"alarm": 7, "firstAlarm": "60", "labels": "non", "room": True, "x": 1}),
+                         dict(clean_prefs(None), room=True))
+        self.assertEqual(clean_prefs({"alarm": 30, "firstAlarm": 120})["firstAlarm"], 120)
+        self.assertEqual(clean_prefs({"alarm": True})["alarm"], 0)
+        self.assertEqual(soften("ENS. MORAL & CIVIQUE"), "Ens. moral & civique")
+        self.assertEqual(soften("EPS"), "EPS")
 
 
 if __name__ == "__main__":

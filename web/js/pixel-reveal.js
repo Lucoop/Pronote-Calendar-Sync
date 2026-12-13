@@ -22,7 +22,12 @@
    40 ms apart and, once revealed, settle by sliding 12 px in the reveal direction (skipped when the
    OS asks for reduced motion, like the rest of the interface motion).
 
-   API:  PixelReveal.watch(elements, { menuDir, axis })   PixelReveal.clear()
+   On a phone (watch(..., { all: true })), every element starts at once
+   instead of waiting to be scrolled into view.
+   A section title placed just before a watched element stays hidden
+   until that element appears.
+
+   API:  PixelReveal.watch(elements, { menuDir, axis, all })   PixelReveal.clear()
    ========================================================= */
 
 const PixelReveal = (() => {
@@ -156,6 +161,7 @@ const PixelReveal = (() => {
       card.p = Math.min(P_MAX, card.p + (P_MAX / BUILD_TIME) * dt);
       if (card.p >= 1 && card.el.classList.contains(HIDDEN)) {
         card.el.classList.remove(HIDDEN);
+        card.title?.classList.remove(HIDDEN);
         if (card.el.dataset.px === "rise" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
           card.el.animate([{ transform: `translate${card.axis === "x" ? "X" : "Y"}(${card.dir * 12}px)`, opacity: 0.4 }, { transform: "none", opacity: 1 }], RISE);
         }
@@ -210,13 +216,26 @@ const PixelReveal = (() => {
      axis : "x" (menu horizontal, mobile) ou "y" (menu vertical, ordi).
      Seuls les éléments déjà à l'écran suivent le menu ; ceux qu'on
      découvre ensuite en faisant défiler suivent le défilement. */
-  function watch(elements, { menuDir = 0, axis = "x" } = {}) {
+  function watch(elements, { menuDir = 0, axis = "x", all = false } = {}) {
+    let k = 0;
     for (const el of elements) {
       el.classList.add(HIDDEN);
+      const prev = el.previousElementSibling;
+      const title = prev && prev.classList.contains("section-title") ? prev : null;
+      title?.classList.add(HIDDEN);
       const onScreen = menuDir && el.getBoundingClientRect().top < innerHeight;
-      cards.push({ el, started: false, dir: 1, axis: "y", menuDir: onScreen ? menuDir : 0, menuAxis: axis, p: 0, w: 0, h: 0, n: 0 });
-      io.observe(el);
+      const card = { el, title, started: false, dir: 1, axis: "y", menuDir: onScreen ? menuDir : 0, menuAxis: axis, p: 0, w: 0, h: 0, n: 0 };
+      cards.push(card);
+      if (all) {
+        // tout de suite, dans l'ordre de la page (les blocs hors écran sont prêts quand on y arrive)
+        if (menuDir) { card.axis = axis; card.dir = menuDir; }
+        card.started = true;
+        card.p = -k++ * (el.dataset.px === "rise" ? RISE_STAGGER : STAGGER);
+      } else {
+        io.observe(el);
+      }
     }
+    if (all && k) kick();
   }
 
   /** Forget every element (call before replacing a view). */

@@ -6,9 +6,11 @@ Routes :
   GET  /api/info               mode démo, version
   GET  /api/me                 compte connecté (null sinon)
   GET  /api/logs               historique (30 jours)
+  GET  /api/lessons            cours enregistrés (aperçu du calendrier)
   POST /api/login              {pin, qrText | image (data URL)} -> cookie de session
   POST /api/logout
   POST /api/ical/rotate        nouveau lien iCal (l'ancien cesse de marcher)
+  POST /api/prefs              réglages d'affichage du calendrier
   POST /api/account/delete     supprime le compte et toutes ses données
 """
 import base64
@@ -27,7 +29,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import __version__
-from .ical import ical
+from .ical import clean_prefs, ical
 from .pronote import LoginError, NeedsAccountPin, decode_qr_image, parse_qr_text
 from .secrets_box import new_token, token_hash
 
@@ -71,7 +73,7 @@ class RateLimiter:
 
 
 class App:
-    def __init__(self, db, box, provider, syncer, web_dir, public_url, trust_proxy=False):
+    def __init__(self, db, box, provider, syncer, web_dir, public_url, trust_proxy=False, old_hosts=()):
         self.db, self.box, self.provider, self.syncer = db, box, provider, syncer
         self.web_dir = Path(web_dir).resolve()
         self.public_url = public_url.rstrip("/")
@@ -79,6 +81,9 @@ class App:
         self.secure = self.public_url.startswith("https://")
         self.trust_proxy = trust_proxy
         self.limiter = RateLimiter()
+        # anciennes adresses du site (syncp.todomika.fr) : les liens iCal déjà
+        # ajoutés aux calendriers continuent de marcher, le reste est redirigé.
+        self.old_hosts = {h.lower() for h in old_hosts}
 
     # ---------- Comptes ----------
 
@@ -94,8 +99,14 @@ class App:
             needsLogin=bool(user["needs_login"]),
             icalUrl=url,
             webcalUrl=re.sub(r"^https?://", "webcal://", url),
+            prefs=clean_prefs(self.db.prefs(user["id"])),
             demo=self.provider.demo,
         )
+
+    def lessons(self, user_id):
+        state = self.db.state(user_id)
+        keys = ("subject", "room", "teacher", "status", "start", "end", "canceled", "uid")
+        return [{k: e.get(k, "") for k in keys} for e in (state["events"] if state else [])]
 
     def login(self, data):
         pin = data.get("pin")
@@ -157,7 +168,7 @@ def versioned(html: bytes, root: Path) -> bytes:
 
 def make_server(app: App, host="127.0.0.1", port=8080):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "SyncP"
+        server_version = "Cloche"
         sys_version = ""
 
         def log_message(self, *args):
@@ -236,6 +247,9 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                 m = ICAL_ROUTE.match(path)
                 if m:
                     return self.calendar(m.group(1))
+                host = (self.headers.get("Host") or "").split(":")[0].lower()
+                if host in app.old_hosts:
+                    return self.send(301, headers={"Location": app.public_url + path})
                 if path == "/api/info":
                     return self.json(200, {"demo": app.provider.demo, "version": __version__})
                 if path == "/api/me":  # null si personne n'est connecté (pas d'erreur 401)
@@ -246,6 +260,8 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                     return self.json(200, app.me(user))
                 if path == "/api/logs":
                     return self.json(200, app.db.logs(self.current_user()["id"]))
+                if path == "/api/lessons":
+                    return self.json(200, app.lessons(self.current_user()["id"]))
                 if path.startswith("/api/"):
                     raise HttpError(404)
                 return self.static(path)
@@ -266,6 +282,9 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                 user = self.current_user()
                 if path == "/api/ical/rotate":
                     app.rotate_ical(user["id"])
+                    return self.json(200, app.me(app.db.user(user["id"])))
+                if path == "/api/prefs":
+                    app.db.set_prefs(user["id"], clean_prefs(data.get("prefs")))
                     return self.json(200, app.me(app.db.user(user["id"])))
                 if path == "/api/account/delete":
                     app.db.delete_user(user["id"])
@@ -291,7 +310,7 @@ def make_server(app: App, host="127.0.0.1", port=8080):
             user = app.db.user_by_ical(token_hash(token))
             if not user:
                 raise HttpError(404, "Calendrier introuvable")
-            body = ical(app.db.state(user["id"]), "Pronote")
+            body = ical(app.db.state(user["id"]), "Pronote", app.db.prefs(user["id"]))
             etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
             if self.headers.get("If-None-Match") == etag:
                 return self.send(304, headers={"ETag": etag})
