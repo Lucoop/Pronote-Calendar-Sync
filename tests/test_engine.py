@@ -81,7 +81,12 @@ class Engine(unittest.TestCase):
         body = ical(dict(events=events([e]), updated_at=T.isoformat()))
         self.assertTrue(all(len(x) <= 75 for x in body.split(b"\r\n")))
         self.assertIn(b"\\;\\nhello", body)
-        self.assertIn(b"DTSTART:20261123T080000Z", body)
+        self.assertIn(b"DTSTART;TZID=Europe/Paris:20261123T090000", body)
+        self.assertIn(b"TZID:Europe/Paris", body)
+        # heure d'été : 1er juin à 9 h à Paris = 7 h UTC, toujours écrit 9 h
+        summer = dt.datetime(2026, 6, 1, 7, tzinfo=dt.timezone.utc).isoformat()
+        from cloche.ical import local
+        self.assertEqual(local(summer), "20260601T090000")
         self.assertNotIn(b"BEGIN:VEVENT", ical(dict(events=events([lesson(canceled=True)]), updated_at=T.isoformat())))
 
     def test_special_lessons_kept_with_label(self):
