@@ -75,20 +75,24 @@ const intro = (() => {
   };
 })();
 
-/* ---------- Vues : défilement de gauche à droite ---------- */
+/* ---------- Vues : défilement de gauche à droite, avec fondu enchaîné ----------
+   Comme sur papillon.bzh : la rangée glisse au rythme du défilement, et chaque vue
+   s'efface pendant que la suivante apparaît. Sous 1024 px de large, les vues
+   s'empilent simplement (styles.css). */
 const views = (() => {
   const section = document.getElementById("vues");
   if (!section) return null;
-  const n = section.querySelectorAll(".view").length;
+  const items = [...section.querySelectorAll(".view")];
+  const n = items.length;
   section.style.setProperty("--n", String(n));
   if (still || n < 2) { section.classList.add("is-still"); return null; }
+  const wide = matchMedia("(min-width: 1024px)");
 
-  // chaque vue marque une pause : on glisse, puis on s'arrête sur la suivante
-  const ease = (f) => f * f * f * (f * (f * 6 - 15) + 10);
   return () => {
+    if (!wide.matches) return;
     const x = progress(section) * (n - 1);
-    const i = Math.min(n - 2, Math.floor(x));
-    section.style.setProperty("--x", (i + ease(clamp01(x - i))).toFixed(4));
+    section.style.setProperty("--x", x.toFixed(4));
+    items.forEach((v, i) => v.style.setProperty("opacity", clamp01(1 - Math.abs(x - i)).toFixed(3)));
   };
 })();
 
