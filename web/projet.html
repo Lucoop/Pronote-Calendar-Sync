@@ -18,89 +18,151 @@
 
   <main id="contenu" class="about" tabindex="-1">
 
-    <section class="about-hero" data-px>
-      <h1>Ton emploi du temps Pronote, dans ton calendrier.</h1>
-      <p class="about-lead">
-        Cloche te donne un lien de calendrier. Tu t'y abonnes une fois,
-        et tes cours apparaissent dans ton calendrier, à côté du reste. Cloche est pensé pour l'iPhone, mais marche aussi avec Google Agenda.
-        Quand un cours est annulé ou change de salle, ton calendrier suit.
-      </p>
-      <div class="about-cta">
-        <a class="btn" href="/#connexion">Commencer</a>
-        <a class="btn btn-secondary" href="#comment">Comment ça marche</a>
+    <!-- Accueil : la phrase, puis un iPhone dont le calendrier se remplit quand on relie Pronote -->
+    <section class="about-hero">
+      <div class="about-hero-text">
+        <h1>Ton emploi du temps Pronote, dans ton calendrier.</h1>
+        <p class="about-lead">
+          Abonne-toi une fois à ton lien Cloche : tes cours arrivent dans l'app Calendrier,
+          à côté du reste, et se corrigent tout seuls quand un cours est annulé ou change de salle.
+        </p>
+        <div class="about-cta">
+          <a class="btn" href="/#connexion">Commencer</a>
+          <a class="btn btn-secondary" href="#comment">Comment ça marche</a>
+        </div>
+      </div>
+
+      <div class="demo" id="demo">
+        <div class="demo-phone" aria-hidden="true">
+          <div class="demo-screen">
+            <div class="demo-top"><span>mar. 15 déc.</span></div>
+            <div class="demo-day" id="demo-day"></div>
+          </div>
+        </div>
+        <button type="button" class="demo-switch" id="demo-switch" role="switch" aria-checked="false">
+          <span class="demo-knob" aria-hidden="true"></span>
+          <span class="demo-switch-label">Relier Pronote</span>
+        </button>
+        <p class="demo-note" id="demo-note" aria-live="polite">Ton calendrier, avant Cloche.</p>
+      </div>
+    </section>
+
+    <section id="avantages" class="about-section">
+      <h2 class="section-title">Ce que ça change</h2>
+      <div class="bento">
+        <figure class="card bento-shot" data-px>
+          <img src="img/ecran-verrouille.webp" width="720" height="304" loading="lazy"
+               alt="Écran verrouillé d'iPhone : une notification « Philosophie, aujourd'hui à 14 h 30, salle K91 » arrive 30 minutes avant, et le widget Calendrier affiche le même cours." />
+          <figcaption>
+            <h3>Sur ton écran verrouillé</h3>
+            <p class="muted">Ton prochain cours et sa salle dans les widgets, et une alerte avant le premier cours de la journée si tu veux.</p>
+          </figcaption>
+        </figure>
+        <div class="card bento-tile" data-px>
+          <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg>
+          <h3>Plus besoin d'ouvrir Pronote</h3>
+          <p class="muted">Ton emploi du temps est dans l'app que tu ouvres déjà. Pas d'identifiant, pas de chargement.</p>
+        </div>
+        <div class="card bento-tile" data-px>
+          <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0120 0"/><path d="M5.5 12.5a10 10 0 0113 0"/><path d="M9 16a5 5 0 016 0"/><path d="M3 3l18 18"/></svg>
+          <h3>Même sans réseau</h3>
+          <p class="muted">Les cours sont gardés sur ton téléphone : ils restent là en mode avion ou au fond du lycée.</p>
+        </div>
+        <div class="card bento-tile" data-px>
+          <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>
+          <h3>Connexion sans mot de passe</h3>
+          <p class="muted">Un QR code Pronote et un code à 4 chiffres. Ton mot de passe ne passe jamais par Cloche.</p>
+        </div>
+        <div class="card bento-tile" data-px>
+          <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
+          <h3>Tu pars en un clic</h3>
+          <p class="muted">« Supprimer mon compte » efface tes données de nos serveurs tout de suite.</p>
+        </div>
+        <div class="card bento-wide" data-px>
+          <div class="bento-wide-head">
+            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+            <h3>Tes données restent à toi</h3>
+          </div>
+          <ul class="about-list">
+            <li><strong>Aucun mot de passe enregistré.</strong> Cloche garde seulement le jeton de reconnexion que donne Pronote, chiffré (AES-256).</li>
+            <li><strong>Un lien privé.</strong> Ton lien de calendrier est long et impossible à deviner. S'il a fuité, change-le depuis ton profil : l'ancien cesse aussitôt de marcher.</li>
+            <li><strong>Rien de plus que nécessaire.</strong> Ton nom, ton établissement et ton emploi du temps des deux semaines à venir. Pas de notes, pas de messages, pas de publicité.</li>
+            <li><strong>Effacé partout.</strong> Après la suppression de ton compte, tes données disparaissent aussi des sauvegardes chiffrées au bout de 30 jours au plus.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-section">
+      <h2 class="section-title">Choisis ton affichage</h2>
+      <p class="muted about-sub">Trois exemples parmi les réglages de ta page Profil. Ils s'appliquent à ton calendrier à sa prochaine mise à jour.</p>
+      <div class="styles">
+        <figure class="style" data-px>
+          <img src="img/style-defaut.webp" width="520" height="568" loading="lazy"
+               alt="Vue semaine de l'app Calendrier : matières en majuscules, « Sortie pédagogique » et « Exceptionnel » entre parenthèses, salle sous le titre." />
+          <figcaption><h3>Par défaut</h3><p class="muted">Matières en majuscules, cours spéciaux signalés. Les cours annulés disparaissent.</p></figcaption>
+        </figure>
+        <figure class="style" data-px>
+          <img src="img/style-tout.webp" width="520" height="568" loading="lazy"
+               alt="Même semaine avec les cours annulés gardés : « PHILOSOPHIE (Cours annulé) » et « ANGLAIS LV (Prof. absent) » restent visibles." />
+          <figcaption><h3>Tout voir</h3><p class="muted">Les cours annulés et les profs absents restent, avec la raison.</p></figcaption>
+        </figure>
+        <figure class="style" data-px>
+          <img src="img/style-epure.webp" width="520" height="568" loading="lazy"
+               alt="Même semaine en version épurée : « Philosophie · H06 (pc) », matières en minuscules et salle dans le titre." />
+          <figcaption><h3>Épuré</h3><p class="muted">Minuscules et salle dans le titre : idéal pour les widgets.</p></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="about-section">
+      <h2 class="section-title">Marche avec ton agenda</h2>
+      <div class="card about-apps" data-px>
+        <p class="muted">Ton lien est un calendrier standard (.ics). Il marche dans toute app de calendrier qui sait s'abonner à un lien.</p>
+        <ul class="chips">
+          <li>Calendrier iPhone, iPad et Mac</li>
+          <li>Google Agenda</li>
+          <li>Agenda Android</li>
+          <li>Outlook</li>
+          <li>Thunderbird</li>
+        </ul>
       </div>
     </section>
 
     <section id="comment" class="about-section">
-      <h2 class="section-title">Comment ça marche</h2>
+      <h2 class="section-title">Comment se connecter</h2>
       <ol class="about-steps">
         <li class="card" data-px>
           <span class="about-step-n" aria-hidden="true">1</span>
           <div>
-            <h3>Connecte-toi avec Pronote</h3>
+            <h3>Récupère ton QR code Pronote</h3>
             <p class="muted">
               Sur un ordinateur, ouvre Pronote, clique sur l'icône QR code et choisis
-              un code à 4 chiffres. Prends le QR code en photo (ou fais une capture),
-              donne-la à Cloche avec le même code.
-              Pas de mot de passe à taper.
+              un code à 4 chiffres. Prends le QR code en photo ou fais une capture.
             </p>
           </div>
         </li>
         <li class="card" data-px>
           <span class="about-step-n" aria-hidden="true">2</span>
           <div>
-            <h3>Abonne-toi au calendrier</h3>
+            <h3>Donne-le à Cloche</h3>
             <p class="muted">
-              Dans ton profil, touche « Ajouter à mon calendrier ». Sur iPhone, accepte
-              l'abonnement et c'est fait. Ailleurs, copie le lien dans ton agenda.
+              Sur cloche.todomika.fr, choisis ta photo du QR code et tape le même code à 4 chiffres.
+              Pas de mot de passe.
             </p>
           </div>
         </li>
         <li class="card" data-px>
           <span class="about-step-n" aria-hidden="true">3</span>
           <div>
-            <h3>C'est tout</h3>
+            <h3>Abonne-toi</h3>
             <p class="muted">
-              Cloche relit ton emploi du temps toutes les heures pendant la journée de
-              cours, et tient à jour la semaine en cours et la suivante.
+              Sur iPhone, touche « Ajouter à mon calendrier » dans ton profil et accepte. Ailleurs, copie le
+              lien dans ton agenda. Cloche relit ensuite ton emploi du temps toutes les heures pendant la journée de cours.
             </p>
           </div>
         </li>
       </ol>
-    </section>
-
-    <section class="about-section">
-      <h2 class="section-title">Ce que tu y trouves</h2>
-      <div class="about-grid">
-        <div class="card" data-px>
-          <h3>Tes cours</h3>
-          <p class="muted">Matière, salle et professeur, aux bons horaires, sur deux semaines.</p>
-        </div>
-        <div class="card" data-px>
-          <h3>Les changements</h3>
-          <p class="muted">Cours annulé, rétabli, déplacé, nouvelle salle ou remplaçant : le calendrier se corrige.</p>
-        </div>
-        <div class="card" data-px>
-          <h3>Un journal</h3>
-          <p class="muted">Sur le site, la liste de ce qui a changé et de chaque synchronisation, sur 30 jours.</p>
-        </div>
-        <div class="card" data-px>
-          <h3>Partout</h3>
-          <p class="muted">Le lien est un calendrier standard (.ics) : il marche sur iPhone, Mac, Google Agenda, Android, Outlook, et dans la plupart des agendas qui acceptent un abonnement.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="about-section">
-      <h2 class="section-title">Tes données</h2>
-      <div class="card about-list" data-px>
-        <ul>
-          <li><strong>Aucun mot de passe enregistré.</strong> Cloche garde seulement le jeton de reconnexion que donne Pronote, chiffré (AES-256).</li>
-          <li><strong>Un lien privé.</strong> Ton lien de calendrier est long et impossible à deviner. S'il a fuité, change-le depuis ton profil : l'ancien cesse aussitôt de marcher.</li>
-          <li><strong>Rien de plus que nécessaire.</strong> Ton nom, ton établissement et ton emploi du temps des deux semaines à venir. Pas de notes, pas de messages, pas de publicité.</li>
-          <li><strong>Tu pars quand tu veux.</strong> « Supprimer mon compte » efface tout de suite tes données personnelles de nos serveurs. Elles disparaissent aussi des sauvegardes chiffrées au bout de 30 jours au plus.</li>
-        </ul>
-      </div>
     </section>
 
     <section class="about-section">

@@ -37,6 +37,7 @@ log = logging.getLogger("cloche.http")
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("image/webp", ".webp")
 
 COOKIE = "cloche_session"
 SESSION_DAYS = 30
