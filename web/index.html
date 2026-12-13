@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0B0E13" />
   <meta name="color-scheme" content="dark" />
-  <title>SyncP</title>
+  <meta name="description" content="Cloche : ton emploi du temps Pronote dans ton calendrier." />
+  <meta name="apple-mobile-web-app-title" content="Cloche" />
+  <title>Cloche</title>
   <link rel="icon" href="favicon.ico" sizes="32x32" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -16,11 +18,12 @@
   <!-- Fond de pixels animé, seulement sur la page de connexion -->
   <div class="bg-blast" id="bg-blast" aria-hidden="true"></div>
 
-  <!-- En-tête : logo à gauche ; menu vertical à droite sur ordinateur, pilule à droite du logo sur mobile -->
+  <!-- En-tête : logo à gauche ; menu vertical à droite sur ordinateur ;
+       sur mobile, logo et menu-pilule flottent en haut (le logo se cache en descendant) -->
   <header class="topbar">
-    <a class="brand" href="#accueil" data-nav="accueil" aria-label="SyncP, accueil">
+    <a class="brand" href="#accueil" data-nav="accueil" aria-label="Cloche, accueil">
       <img src="favicon.svg" alt="" width="22" height="22" />
-      <span>SyncP</span>
+      <span>Cloche</span>
     </a>
     <nav class="rail" aria-label="Navigation principale">
       <ul>
@@ -59,6 +62,7 @@
 
   <script src="js/data.js"></script>
   <script src="js/pixel-reveal.js"></script>
+  <script src="js/calendar-preview.js"></script>
   <script src="js/pixel-blast.js"></script>
   <script src="js/background.js"></script>
   <script src="js/app.js"></script>

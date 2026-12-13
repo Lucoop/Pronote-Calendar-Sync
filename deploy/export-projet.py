@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 from syncp.server import versioned  # noqa: E402  (?v= sur les liens JS/CSS)
 WEB = ROOT / "web"
 OUT = ROOT / "dist" / "projects" / "syncp"
-APP = "https://syncp.todomika.fr"
+APP = "https://cloche.todomika.fr"
 
 # Liens relatifs au site SyncP -> adresses absolues.
 LINKS = {

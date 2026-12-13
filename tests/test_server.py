@@ -19,6 +19,11 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 T = dt.datetime(2026, 11, 23, 7, tzinfo=TZ)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 class Client:
     """Petit navigateur : garde le cookie et envoie l'Origin du site."""
 
@@ -57,7 +62,7 @@ class Server(unittest.TestCase):
         self.provider = DemoProvider()
         self.syncer = Syncer(self.db, self.box, self.provider)
         self.syncer.sync_soon = lambda user_id: None  # synchro lancée à la main dans les tests
-        app = App(self.db, self.box, self.provider, self.syncer, WEB, "http://127.0.0.1")
+        app = self.app = App(self.db, self.box, self.provider, self.syncer, WEB, "http://127.0.0.1")
         self.server = make_server(app, "127.0.0.1", 0)
         base = f"http://127.0.0.1:{self.server.server_port}"
         app.public_url = app.origin = base  # port choisi par le système
@@ -75,7 +80,7 @@ class Server(unittest.TestCase):
     def test_site_served(self):
         status, body, h = self.client.request("/")
         self.assertEqual(status, 200)
-        self.assertIn(b"<title>SyncP</title>", body)
+        self.assertIn(b"<title>Cloche</title>", body)
         self.assertIn("default-src 'self'", h["Content-Security-Policy"])
         self.assertEqual(self.client.request("/../syncp/db.py")[0], 404)
 
@@ -160,6 +165,36 @@ class Server(unittest.TestCase):
         self.assertIsNone(self.client.request("/api/me")[1])
         self.assertEqual(other.request("/api/account/delete", {})[0], 200)
         self.assertIsNone(self.db.user(user_id))
+
+    def test_display_prefs(self):
+        _, me, _ = self.login()
+        self.assertEqual(me["prefs"]["alarm"], 0)
+        user_id = self.db.users_to_sync()[0]
+        self.assertTrue(self.syncer.sync_user(user_id, T))
+        status, lessons, _ = self.client.request("/api/lessons")
+        self.assertEqual(status, 200)
+        self.assertTrue(lessons and {"subject", "start", "canceled", "status"} <= lessons[0].keys())
+
+        status, me, _ = self.client.request("/api/prefs", {"prefs": {"alarm": 10, "room": "oui"}})
+        self.assertEqual((status, me["prefs"]["alarm"], me["prefs"]["room"]), (200, 10, False))
+        path = "/" + me["icalUrl"].split("/", 3)[3]
+        self.assertIn(b"TRIGGER:-PT10M", self.client.request(path)[1])
+        self.assertEqual(Client(self.client.base).request("/api/prefs", {"prefs": {}})[0], 401)
+
+    def test_old_host_redirected_but_ical_served(self):
+        _, me, _ = self.login()
+        path = "/" + me["icalUrl"].split("/", 3)[3]
+        self.app.old_hosts = {"syncp.todomika.fr"}
+        for p, code in ((path, 200), ("/#profil", 301), ("/api/me", 301)):
+            req = urllib.request.Request(self.client.base + p, headers={"Host": "syncp.todomika.fr"})
+            opener = urllib.request.build_opener(NoRedirect)
+            try:
+                status = opener.open(req).status
+            except urllib.error.HTTPError as e:
+                status = e.code
+                if code == 301:
+                    self.assertEqual(e.headers["Location"], self.app.public_url + p.split("#")[0])
+            self.assertEqual(status, code, p)
 
     def test_users_isolated(self):
         a, b = Client(self.client.base), Client(self.client.base)

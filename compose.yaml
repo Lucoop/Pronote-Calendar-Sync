@@ -1,4 +1,4 @@
-# SyncP sur l'ordinateur de la maison.
+# Cloche (anciennement SyncP) sur l'ordinateur de la maison.
 #   docker compose up -d --build
 # Le site écoute sur 127.0.0.1:8080 ; Cloudflare Tunnel le publie sur PUBLIC_URL.
 services:
@@ -10,6 +10,7 @@ services:
       HOST: 0.0.0.0
       PORT: "8080"
       PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}"
+      OLD_HOSTS: "${OLD_HOSTS:-}"
       TRUST_PROXY: "1"
       DEMO: "${DEMO:-0}"
     volumes:
