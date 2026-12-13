@@ -18,10 +18,21 @@ def now():
 
 
 def window(t):
-    """Semaine civile courante + suivante : [lundi, lundi + 14 jours)."""
+    """Tout le mois en cours, en semaines entières (du lundi de la semaine du 1er
+    au dimanche de la semaine du dernier jour), et au moins la semaine en cours
+    + la suivante : en fin de mois, la semaine prochaine reste dans le calendrier.
+    Renvoie [début, fin), deux lundis."""
     day = t.astimezone(TZ).date()
-    start = day - dt.timedelta(days=day.weekday())
-    return start, start + dt.timedelta(days=14)
+    monday = lambda d: d - dt.timedelta(days=d.weekday())
+    first = day.replace(day=1)
+    last = (first + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
+    return monday(first), max(monday(last) + dt.timedelta(days=7), monday(day) + dt.timedelta(days=14))
+
+
+def weeks(t):
+    """Lundis des semaines de la fenêtre (Pronote est interrogé semaine par semaine)."""
+    a, b = window(t)
+    return [a + dt.timedelta(days=d) for d in range(0, (b - a).days, 7)]
 
 
 def scheduled(t):

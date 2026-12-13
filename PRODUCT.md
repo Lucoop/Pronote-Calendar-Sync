@@ -18,7 +18,7 @@ Pas d'app à installer, pas de mot de passe : connexion par le QR code de Pronot
 ## Operating Context
 - Connexion : sur un ordinateur, Pronote affiche un QR code ; l'élève le prend en photo, en capture ou le colle, et tape son code.
 - Abonnement : lien `webcal://` ouvert sur iPhone. La fréquence de rafraîchissement est décidée par iOS, pas par Cloche.
-- Synchronisation côté serveur : 89 passages par semaine (Europe/Paris), fenêtre semaine courante + suivante.
+- Synchronisation côté serveur : 89 passages par semaine (Europe/Paris), fenêtre : tout le mois en cours en semaines entières, et au moins la semaine courante + la suivante.
 
 ## Capabilities and Constraints
 - Site : HTML/CSS/JS natifs, aucun framework, une seule page (`#accueil`, `#profil`, `#logs`, `#connexion`) + page `projet.html`. Servi par le serveur Python avec une CSP stricte (`default-src 'self'`, pas de script inline, pas de police externe).

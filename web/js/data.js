@@ -104,7 +104,7 @@ async function rotateIcal() {
   return api("/api/ical/rotate", {});
 }
 
-/** Cours enregistrés (fenêtre de 2 semaines), pour l'aperçu du calendrier. */
+/** Cours enregistrés (mois en cours), pour l'aperçu du calendrier. */
 async function getLessons() {
   return api("/api/lessons");
 }
