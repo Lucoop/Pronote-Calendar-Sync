@@ -41,6 +41,16 @@ def clean_prefs(raw):
     return out
 
 
+def merge_prefs(current, changes):
+    """Applique seulement les réglages valides de changes ; les autres gardent leur valeur."""
+    out = clean_prefs(current)
+    if isinstance(changes, dict):
+        for k, v in changes.items():
+            if k in PREFS and clean_prefs({k: v})[k] == v and type(v) is type(PREFS[k]):
+                out[k] = v
+    return out
+
+
 def soften(subject):
     """« HISTOIRE-GEOGRAPHIE » -> « Histoire-geographie », sigles gardés (« EPS », « LV1 »)."""
     def word(m):

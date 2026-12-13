@@ -10,7 +10,7 @@ Routes :
   POST /api/login              {pin, qrText | image (data URL)} -> cookie de session
   POST /api/logout
   POST /api/ical/rotate        nouveau lien iCal (l'ancien cesse de marcher)
-  POST /api/prefs              réglages d'affichage du calendrier
+  POST /api/prefs              réglages d'affichage du calendrier (seuls ceux envoyés changent)
   POST /api/account/delete     supprime le compte et toutes ses données
 """
 import base64
@@ -29,7 +29,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import __version__
-from .ical import clean_prefs, ical
+from .ical import clean_prefs, ical, merge_prefs
 from .pronote import LoginError, NeedsAccountPin, decode_qr_image, parse_qr_text
 from .secrets_box import new_token, token_hash
 
@@ -278,7 +278,9 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                     app.rotate_ical(user["id"])
                     return self.json(200, app.me(app.db.user(user["id"])))
                 if path == "/api/prefs":
-                    app.db.set_prefs(user["id"], clean_prefs(data.get("prefs")))
+                    # seuls les réglages envoyés changent : un autre appareil resté ouvert
+                    # avec d'anciennes valeurs n'écrase pas ce qui a été réglé ailleurs
+                    app.db.set_prefs(user["id"], merge_prefs(app.db.prefs(user["id"]), data.get("prefs")))
                     return self.json(200, app.me(app.db.user(user["id"])))
                 if path == "/api/account/delete":
                     app.db.delete_user(user["id"])
