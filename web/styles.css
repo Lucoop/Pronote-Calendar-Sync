@@ -667,14 +667,19 @@ code {
 
 /* Intro : seule la phrase au chargement. En défilant (scroll to expand), elle monte
    et rapetisse, l'iPhone grandit en dessous et les cours arrivent un par un.
-   --t (0 → 1) est posé par js/projet.js. */
-.intro { --t: 0; height: 240svh; margin-top: calc(var(--s-7) * -1); }
+   --t (0 → 1) et --title-h (hauteur de la phrase) sont posés par js/projet.js.
+   À la fin, le bloc phrase + téléphone est centré dans la place libre ; --bar garde
+   le bas de l'écran libre pour la barre de Safari sur iPhone. */
+.intro { --t: 0; --bar: 0px; height: 240svh; margin-top: calc(var(--s-7) * -1); }
 .intro-stage {
-  --phone-h: min(60svh, 560px);
+  --title-h: 160px;
   --gap: var(--s-5);
+  --head: calc(var(--title-h) * 0.5 + var(--gap));     /* phrase réduite + écart */
+  --phone-h: min(560px, calc(100svh - var(--bar) - var(--head) - var(--s-6) * 2));
   position: sticky;
   top: 0;
   height: 100svh;
+  padding-bottom: var(--bar);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -684,7 +689,7 @@ code {
 .intro-title {
   position: absolute;
   z-index: 1;
-  top: calc(50% - (var(--phone-h) / 2 + var(--gap)) * var(--t));
+  top: calc((100% - var(--bar)) / 2 + (var(--head) / 2 - var(--phone-h) / 2 - var(--gap)) * var(--t));
   max-width: min(24ch, 92vw);
   font-size: clamp(38px, 6.4vw, 74px);
   font-weight: 600;
@@ -700,7 +705,7 @@ code {
 }
 .intro-hint {
   position: absolute;
-  bottom: var(--s-6);
+  bottom: calc(var(--s-6) + var(--bar));
   font-size: var(--t-s);
   color: var(--text-2);
   opacity: clamp(0, calc(1 - var(--t) * 5), 1);
@@ -717,10 +722,11 @@ code {
   border: 1px solid var(--border);
   box-shadow: 0 30px 80px -30px rgba(165, 164, 255, 0.35);
   opacity: clamp(0, calc(var(--t) * 3 - 0.6), 1);
-  transform: translateY(calc((1 - var(--t)) * 30svh)) scale(calc(0.72 + var(--t) * 0.28));
+  transform: translateY(calc((1 - var(--t)) * 30svh + var(--t) * var(--head) / 2)) scale(calc(0.72 + var(--t) * 0.28));
   transform-origin: 50% 0;
 }
 .demo-screen {
+  position: relative;
   height: 100%;
   border-radius: 38px;
   overflow: hidden;
@@ -729,6 +735,21 @@ code {
   display: flex;
   flex-direction: column;
 }
+/* Dynamic Island (téléphone de l'intro et téléphones des vues) */
+.demo-screen::before,
+.view-phone::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  width: 31%;
+  aspect-ratio: 3.4;
+  border-radius: 999px;
+  background: #000;
+  transform: translateX(-50%);
+}
+.demo-screen::before { top: 1.4%; }
+.view-phone::after { top: calc(1.4% + 6px); }
 .demo-top { padding: 30px 12px 0; border-bottom: 1px solid #e5e5ea; }
 .demo-month { display: block; font-size: 17px; font-weight: 600; }
 .demo-month::before { content: "‹ "; color: #1c1c1e; }
@@ -779,6 +800,7 @@ code {
 .intro.is-still { height: auto; margin-top: 0; }
 .intro.is-still .intro-stage { position: static; height: auto; gap: var(--gap); padding: var(--s-6) 0; }
 .intro.is-still .intro-title { position: static; transform: none; }
+.intro.is-still .demo-phone { --phone-h: min(70svh, 560px); transform: none; }
 
 /* Après l'intro : la phrase d'explication et les boutons */
 .about-hero { display: flex; justify-content: center; text-align: center; }
@@ -878,6 +900,7 @@ code {
 .view h3 { font-size: var(--t-l); }
 .view-n { display: block; margin-bottom: var(--s-2); font-size: var(--t-s); color: var(--accent); font-variant-numeric: tabular-nums; }
 .view-phone {
+  position: relative;
   height: min(100%, 640px);
   aspect-ratio: 600 / 1299;
   padding: 8px;
@@ -949,12 +972,14 @@ code {
 @media (max-width: 640px) {
   .about { padding: var(--s-6) var(--s-4); gap: var(--s-7); }
   .intro { margin-top: calc(var(--s-6) * -1); }
-  .intro-stage { --phone-h: min(58svh, 500px); --gap: var(--s-4); }
+  .intro-stage { --gap: var(--s-4); }
   .about-lead { font-size: var(--t-m); }
   .bento { grid-template-columns: 1fr; }
   .apps-list { grid-template-columns: 1fr; }
-  .views-stage { padding-top: var(--s-5); }
-  .view { padding: var(--s-3) var(--s-4) var(--s-5); }
+  /* sur iPhone, la barre de Safari flotte au-dessus du bas de la page */
+  .intro { --bar: calc(64px + env(safe-area-inset-bottom)); }
+  .views-stage { padding-top: var(--s-5); padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .view { padding: var(--s-3) var(--s-4) var(--s-4); }
   .view-phone { padding: 6px; border-radius: 34px; }
   .view-phone img { border-radius: 28px; }
   .about-faq summary { padding: var(--s-4); }

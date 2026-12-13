@@ -67,8 +67,17 @@ const intro = (() => {
     return null;
   }
 
+  // hauteur de la phrase (sans sa réduction) : sert à centrer phrase + téléphone
+  const title = section.querySelector(".intro-title");
+  const stage = section.querySelector(".intro-stage");
+  let lastW = 0;
+
   // 0 → 0,4 : la phrase monte et le téléphone grandit ; 0,45 → 0,9 : les cours arrivent
   return () => {
+    if (title && stage && innerWidth !== lastW) {
+      lastW = innerWidth;
+      stage.style.setProperty("--title-h", `${title.offsetHeight}px`);
+    }
     const p = progress(section);
     section.style.setProperty("--t", clamp01(p / 0.4).toFixed(3));
     events.forEach((ev, i) => ev.classList.toggle("is-in", p > 0.45 + i * 0.12));
