@@ -15,7 +15,7 @@ import uuid
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
-from .engine import TZ, window
+from .engine import TZ, weeks, window
 
 
 class LoginError(Exception):
@@ -189,10 +189,8 @@ class PronoteProvider:
             raise AuthExpired()
         if not client.logged_in:
             raise AuthExpired()
-        a, _ = window(t)
         rows = []
-        for offset in (0, 7):
-            monday = a + dt.timedelta(days=offset)
+        for monday in weeks(t):
             for l in client.lessons(monday, monday + dt.timedelta(days=6)):
                 rows.append(dict(
                     subject=l.subject.name if l.subject else "Activité",
@@ -240,17 +238,17 @@ class DemoProvider:
     def fetch(self, creds: dict, t):
         n = int(creds.get("n", 0)) + 1
         rnd = random.Random(n)
-        a, _ = window(t)
         rows = []
-        for week in (0, 7):
+        for monday in weeks(t):
             for day, hour, length, subject, room, teacher in DEMO_WEEK:
-                d = a + dt.timedelta(days=week + day)
+                d = monday + dt.timedelta(days=day)
                 start = dt.datetime.combine(d, dt.time(hour), TZ)
                 rows.append(dict(subject=subject, start=start.isoformat(),
                                  end=(start + dt.timedelta(hours=length)).isoformat(),
                                  room=room, teacher=teacher, group="", canceled=False))
         if n > 1:  # à partir de la 2e synchro, une petite modification au hasard
-            r = rows[rnd.randrange(len(rows))]
+            upcoming = [r for r in rows if dt.datetime.fromisoformat(r["start"]) > t] or rows
+            r = upcoming[rnd.randrange(len(upcoming))]   # un cours à venir : les logs ignorent le passé
             choice = rnd.choice(["room", "cancel", "teacher", "outing"])
             if choice == "room":
                 r["room"] = rnd.choice(["A112", "B310", "C007"])

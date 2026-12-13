@@ -23,11 +23,16 @@ class Engine(unittest.TestCase):
         self.assertFalse(scheduled(T.replace(hour=4)))
 
     def test_window(self):
-        self.assertEqual(tuple(map(str, window(T + dt.timedelta(days=6)))), ("2026-11-23", "2026-12-07"))
+        # novembre 2026 : du lundi 26 octobre (semaine du 1er) au lundi 7 décembre
+        self.assertEqual(tuple(map(str, window(T + dt.timedelta(days=6)))), ("2026-10-26", "2026-12-07"))
+        # 13 décembre : décembre entier, semaine du 31 comprise
+        self.assertEqual(tuple(map(str, window(dt.datetime(2026, 12, 13, tzinfo=TZ)))), ("2026-11-30", "2027-01-04"))
+        # 28 février 2027 (dimanche) : la semaine suivante est gardée, même en mars
+        self.assertEqual(tuple(map(str, window(dt.datetime(2027, 2, 28, tzinfo=TZ)))), ("2027-02-01", "2027-03-08"))
 
     def test_outside_window_rejected(self):
         with self.assertRaises(ValueError):
-            normalize([lesson(day=9)], T)  # 9 novembre : hors fenêtre
+            normalize([dict(lesson(), start="2026-12-08T09:00:00+01:00", end="2026-12-08T10:00:00+01:00")], T)  # hors fenêtre
 
     def test_duplicates_removed(self):
         self.assertEqual(len(events([lesson(), lesson()])), 1)

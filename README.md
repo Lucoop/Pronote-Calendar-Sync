@@ -11,7 +11,7 @@ Tout tourne sur un ordinateur de la maison ; aucun service payant.
 2. Le serveur se connecte à Pronote avec ce QR code. **Aucun mot de passe n'est demandé ni stocké** : seul le jeton de reconnexion renvoyé par Pronote est gardé, chiffré.
 3. Le site affiche un lien iCal personnel (`webcal://…/ical/<jeton>.ics`). Sur iPhone : « S'abonner ».
    Sur la page Profil, l'élève règle l'affichage (cours annulés gardés ou non, étiquettes des cours spéciaux, majuscules, salle dans le titre, alertes) avec un aperçu d'une journée ; le fichier `.ics` suit ces réglages.
-4. Le serveur récupère l'emploi du temps 89 fois par semaine (semaine courante + suivante) et met le calendrier à jour. iOS vient le relire quand il le décide.
+4. Le serveur récupère l'emploi du temps 89 fois par semaine (tout le mois en cours, et au moins la semaine courante + la suivante) et met le calendrier à jour. iOS vient le relire quand il le décide.
 
 Le compte Pronote sert de connexion au site : pas d'email, pas de Supabase.
 
@@ -125,7 +125,7 @@ docker compose start cloche
 
 | Chemin | Rôle |
 | --- | --- |
-| `cloche/engine.py` | fenêtre de 2 semaines, planning, rapprochement des cours, détection des modifications |
+| `cloche/engine.py` | fenêtre (mois en cours), planning, rapprochement des cours, détection des modifications |
 | `cloche/pronote.py` | connexion Pronote (QR + PIN), lecture des cours, lecture du QR sur une photo, mode démo |
 | `cloche/sync.py` | synchronisation par utilisateur et planification |
 | `cloche/db.py` | base SQLite |

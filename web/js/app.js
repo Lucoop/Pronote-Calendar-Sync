@@ -745,10 +745,10 @@ const SLIDE = { duration: 300, easing: EASE };
 let previousView = null;
 let slide = null;   // { ghost, anims } de la transition en cours
 
-/** Les pages glissent de côté, sur téléphone comme sur ordi (même si le menu
-    est vertical sur ordi) : Accueil à gauche, Logs à droite. */
+/** Le menu est horizontal sur mobile (en haut), vertical sur ordi (à droite) :
+    les pages glissent dans le même axe que le menu. */
 const MOBILE = matchMedia("(max-width: 640px)");
-const slideAxis = () => "X";
+const slideAxis = () => (MOBILE.matches ? "X" : "Y");
 
 /** Sens du changement de menu : +1 vers la droite (ou le bas), -1 vers la gauche (ou le haut), 0 sinon. */
 function menuDirection(from, to) {
@@ -785,6 +785,7 @@ function prepareSlide(dir) {
   return () => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const axis = slideAxis();
+    // sur ordi, les pages sont empilées comme le menu : elles glissent de haut en bas
     const size = axis === "X"
       ? Math.min(viewEl.offsetWidth + 24, innerWidth)
       : Math.min(Math.max(viewEl.offsetHeight, ghost.offsetHeight) + 24, innerHeight);
@@ -804,7 +805,7 @@ function prepareSlide(dir) {
 /* Menu : l'icône active change avec une petite transition, dans le sens du changement.
    Sur mobile, la pilule lavande glisse d'un onglet à l'autre pendant que l'onglet
    choisi s'élargit pour montrer son nom (et que l'ancien se resserre).
-   Sur ordi, l'icône choisie s'allume en arrivant du côté de l'ancienne. */
+   Sur ordi, la même pilule glisse verticalement (les onglets n'affichent pas leur nom). */
 const railList = document.querySelector(".rail ul");
 const railPill = document.createElement("li");
 railPill.className = "rail-pill";
@@ -821,7 +822,7 @@ function placeRailPill() {
   railPill.classList.toggle("is-on", !!btn);
   if (!btn) return;
   railPill.style.setProperty("width", `${btn.offsetWidth}px`);
-  railPill.style.setProperty("transform", `translateX(${btn.offsetLeft}px)`);
+  railPill.style.setProperty("transform", MOBILE.matches ? `translateX(${btn.offsetLeft}px)` : `translateY(${btn.offsetTop}px)`);
 }
 
 function setActiveRail(view) {
@@ -842,20 +843,16 @@ function setActiveRail(view) {
   if (!animate) return;
 
   const active = railBtns.find((b) => b.dataset.view === view);
+  railAnims.push(railPill.animate(
+    [{ width: `${pillFrom.w}px`, transform: pillFrom.x }, { width: railPill.style.width, transform: railPill.style.transform }], RAIL));
   if (MOBILE.matches) {
     // chaque onglet passe de son ancienne largeur à la nouvelle, la pilule suit
     railBtns.forEach((btn, i) => {
       const to = btn.offsetWidth;
       if (to !== before[i]) railAnims.push(btn.animate([{ width: `${before[i]}px` }, { width: `${to}px` }], RAIL));
     });
-    railAnims.push(railPill.animate(
-      [{ width: `${pillFrom.w}px`, transform: pillFrom.x }, { width: railPill.style.width, transform: railPill.style.transform }], RAIL));
     const label = active?.querySelector(".rail-label");
     if (label) railAnims.push(label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 80, easing: EASE, fill: "backwards" }));
-  } else if (active) {
-    // l'icône arrive du côté de l'ancienne (au-dessus ou en dessous) en s'allumant
-    railAnims.push(active.querySelector(".icon").animate(
-      [{ transform: `translateY(${-dir * 6}px) scale(0.85)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], RAIL));
   }
 }
 addEventListener("resize", placeRailPill);
@@ -927,7 +924,7 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
   PixelReveal.clear();
   viewEl.innerHTML = html;
   if (BINDERS[view] && viewEl.querySelector("form, button")) BINDERS[view]();
-  // pixels : dans le sens du changement de menu (de côté) ;
+  // pixels : dans le sens du changement de menu (côté sur mobile, vertical sur ordi) ;
   // sans changement de menu, de haut en bas (défilement)
   // sur téléphone, tous les blocs apparaissent d'un coup, sans attendre le défilement
   PixelReveal.watch(viewEl.querySelectorAll("[data-px]"), { menuDir: dir, axis: slideAxis() === "X" ? "x" : "y", all: MOBILE.matches });
