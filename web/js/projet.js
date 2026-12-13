@@ -1,19 +1,32 @@
 /* Page « Le projet » : apparition en pixels des blocs marqués data-px,
-   et démo de l'accueil : un iPhone dont le calendrier se remplit quand on relie Pronote.
+   et deux passages pilotés par le défilement :
 
-   La démo se lance d'elle-même quand le téléphone est bien visible (une seule fois),
-   et l'interrupteur permet de la rejouer. En défilant, le téléphone grandit un peu
-   (« scroll to expand »). La CSP interdit style="…" : tout passe par setProperty. */
+   - l'intro : au chargement, seule la phrase est visible. En descendant
+     (« scroll to expand »), elle monte, l'iPhone grandit et les cours du
+     mardi 15 décembre arrivent un par un dans l'app Calendrier ;
+   - les vues : la page défile de gauche à droite, une vue à la fois.
+
+   Les deux passages sont des sections hautes dont le contenu reste collé à
+   l'écran (position: sticky) ; on lit leur avancement (0 → 1) au défilement.
+   Si le système demande moins d'animations, tout est affiché d'un coup et la
+   page défile normalement. La CSP interdit style="…" : tout passe par setProperty. */
 
 PixelReveal.watch(document.querySelectorAll("[data-px]"));
 
-(() => {
-  const demo = document.getElementById("demo");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+// avancement d'une section collante : 0 quand elle arrive en haut, 1 quand elle part
+function progress(section) {
+  const r = section.getBoundingClientRect();
+  return clamp01(-r.top / Math.max(1, r.height - innerHeight));
+}
+
+/* ---------- Intro : l'iPhone se remplit ---------- */
+const intro = (() => {
+  const section = document.getElementById("intro");
   const day = document.getElementById("demo-day");
-  const sw = document.getElementById("demo-switch");
-  const note = document.getElementById("demo-note");
-  if (!demo || !day || !sw) return;
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  if (!section || !day) return null;
 
   // mardi 15 décembre, tel qu'il est arrivé dans le calendrier (capture « Épuré »)
   const FROM = 9 * 60, TO = 18 * 60;
@@ -33,12 +46,11 @@ PixelReveal.watch(document.querySelectorAll("[data-px]"));
     line.dataset.h = h === 12 * 60 ? "Midi" : `${h / 60} h`;
     day.append(line);
   }
-  const events = LESSONS.map(([a, b, subject, room], i) => {
+  const events = LESSONS.map(([a, b, subject, room]) => {
     const ev = document.createElement("div");
     ev.className = "demo-ev";
     ev.style.setProperty("top", pct(min(a)));
     ev.style.setProperty("height", `calc(${pct(min(b) - min(a) + FROM)} - 2px)`);
-    ev.style.setProperty("--i", i);
     const t = document.createElement("b");
     t.textContent = `${subject} · ${room}`;
     const s = document.createElement("span");
@@ -48,38 +60,43 @@ PixelReveal.watch(document.querySelectorAll("[data-px]"));
     return ev;
   });
 
-  let touched = false;
-  function set(on) {
-    sw.setAttribute("aria-checked", String(on));
-    demo.classList.toggle("is-on", on);
-    note.textContent = on ? "Tes cours arrivent, et se corrigent tout seuls." : "Ton calendrier, avant Cloche.";
-    if (still.matches) return;
-    events.forEach((ev, i) => ev.animate(
-      on ? [{ opacity: 0, transform: "translateY(10px) scale(0.96)" }, { opacity: 1, transform: "none" }]
-         : [{ opacity: 1 }, { opacity: 0 }],
-      { duration: on ? 420 : 180, delay: on ? 220 + i * 140 : 0, easing: "cubic-bezier(0.3, 0, 0, 1)", fill: "backwards" }));
+  if (still) {
+    section.classList.add("is-still");
+    section.style.setProperty("--t", "1");
+    events.forEach((ev) => ev.classList.add("is-in"));
+    return null;
   }
-  sw.addEventListener("click", () => { touched = true; set(sw.getAttribute("aria-checked") !== "true"); });
 
-  // se lance tout seul la première fois que le téléphone est bien en vue
-  new IntersectionObserver((entries, io) => {
-    if (entries.some((e) => e.isIntersecting)) {
-      io.disconnect();
-      if (!touched) setTimeout(() => { if (!touched) set(true); }, 600);
-    }
-  }, { threshold: 0.6 }).observe(demo.querySelector(".demo-phone"));
-
-  // scroll to expand : le téléphone grandit tant qu'il monte vers le milieu de l'écran
-  if (still.matches) return;
-  const phone = demo.querySelector(".demo-phone");
-  let queued = false;
-  function grow() {
-    queued = false;
-    const r = demo.getBoundingClientRect();
-    const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.9)));
-    phone.style.setProperty("--grow", p.toFixed(3));
-  }
-  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(grow); } }, { passive: true });
-  addEventListener("resize", grow);
-  grow();
+  // 0 → 0,4 : la phrase monte et le téléphone grandit ; 0,45 → 0,9 : les cours arrivent
+  return () => {
+    const p = progress(section);
+    section.style.setProperty("--t", clamp01(p / 0.4).toFixed(3));
+    events.forEach((ev, i) => ev.classList.toggle("is-in", p > 0.45 + i * 0.12));
+  };
 })();
+
+/* ---------- Vues : défilement de gauche à droite ---------- */
+const views = (() => {
+  const section = document.getElementById("vues");
+  if (!section) return null;
+  const n = section.querySelectorAll(".view").length;
+  section.style.setProperty("--n", String(n));
+  if (still || n < 2) { section.classList.add("is-still"); return null; }
+
+  // chaque vue marque une pause : on glisse, puis on s'arrête sur la suivante
+  const ease = (f) => f * f * f * (f * (f * 6 - 15) + 10);
+  return () => {
+    const x = progress(section) * (n - 1);
+    const i = Math.min(n - 2, Math.floor(x));
+    section.style.setProperty("--x", (i + ease(clamp01(x - i))).toFixed(4));
+  };
+})();
+
+const steps = [intro, views].filter(Boolean);
+if (steps.length) {
+  let queued = false;
+  const run = () => { queued = false; steps.forEach((f) => f()); };
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(run); } }, { passive: true });
+  addEventListener("resize", run);
+  run();
+}
