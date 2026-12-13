@@ -275,28 +275,52 @@ function bindCalendarPrefs() {
     }
     return p;
   };
-  preview.update(read());
+  const refresh = () => {
+    const p = read();
+    preview.update(p);
+    document.getElementById("cal-ios").hidden = !(p.alarm || p.firstAlarm);
+  };
+  refresh();
 
+  /* Seuls les réglages touchés ici sont envoyés : le serveur garde les autres tels
+     qu'ils sont, même si un autre appareil les a changés entre-temps. */
   let timer = null, saving = Promise.resolve();
-  form.addEventListener("input", () => {
-    const prefs = read();
-    preview.update(prefs);                       // l'aperçu suit tout de suite
-    document.getElementById("cal-ios").hidden = !(prefs.alarm || prefs.firstAlarm);
+  const pending = {};
+  form.addEventListener("input", (e) => {
+    const key = e.target.name;
+    refresh();                                   // l'aperçu suit tout de suite
+    if (!key) return;
+    pending[key] = read()[key];
     setStatus(status, "");
     clearTimeout(timer);
     timer = setTimeout(() => {                   // puis enregistrement, une fois le curseur posé
+      const changes = { ...pending };
+      for (const k of Object.keys(pending)) delete pending[k];
       saving = saving.then(async () => {
         try {
-          currentUser = await savePrefs(prefs);
-          if (document.body.contains(status)) setStatus(status, "Enregistré : ton calendrier changera à sa prochaine mise à jour", true);
-        } catch (e) {
-          if (document.body.contains(status)) setStatus(status, e.message, false);
+          currentUser = await savePrefs(changes);
+          if (!document.body.contains(status)) return;
+          if (!Object.keys(pending).length) showPrefs(currentUser.prefs);   // valeurs venues d'ailleurs comprises
+          setStatus(status, "Enregistré : ton calendrier changera à sa prochaine mise à jour", true);
+        } catch (err) {
+          if (document.body.contains(status)) setStatus(status, err.message, false);
         }
       });
     }, 450);
   });
   form.addEventListener("submit", (e) => e.preventDefault());
+
+  /** Affiche des réglages lus sur le serveur (changés depuis un autre appareil). */
+  function showPrefs(p) {
+    if (Object.keys(pending).length) return;     // ne pas défaire un réglage en cours
+    for (const [key] of CAL_SWITCHES) form.elements[key].checked = p[key];
+    for (const [key] of CAL_SLIDERS) form.elements[key].value = p[key];
+    refresh();
+  }
+  calendarPrefsView = { form, showPrefs };
 }
+
+let calendarPrefsView = null;      // formulaire affiché, pour y reporter les réglages relus
 
 /* ---------- Logs ---------- */
 
@@ -376,11 +400,15 @@ function reloginBanner() {
 }
 
 async function renderProfile() {
-  const u = currentUser;
-  try { profileLessons = await getLessons(); } catch (e) {
+  // réglages relus à chaque ouverture : ils ont pu changer sur un autre appareil
+  const [user, lessons] = await Promise.all([getCurrentUser(), getLessons().catch((e) => {
     if (e.status === 401) throw e;
-    profileLessons = [];
-  }
+    return [];
+  })]);
+  if (!user) throw new ApiError(401);
+  currentUser = user;
+  profileLessons = lessons;
+  const u = currentUser;
   return `
     <h1 class="view-title" tabindex="-1">Profil</h1>
     ${reloginBanner()}
@@ -940,7 +968,11 @@ async function recheckSession() {
   try { user = await getCurrentUser(); } catch { return; }
   const wasLoggedIn = Boolean(currentUser);
   currentUser = user;
-  if (Boolean(user) === wasLoggedIn) return;
+  if (Boolean(user) === wasLoggedIn) {
+    // même compte : la page Profil reprend les réglages du serveur
+    if (user && calendarPrefsView && document.body.contains(calendarPrefsView.form)) calendarPrefsView.showPrefs(user.prefs);
+    return;
+  }
   const view = location.hash.slice(1);
   navigateTo(user && (!view || view === "connexion") ? DEFAULT_VIEW : view, { focus: false, replace: true });
 }

@@ -176,6 +176,16 @@ class Server(unittest.TestCase):
         self.assertIn(b"TRIGGER:-PT10M", self.client.request(path)[1])
         self.assertEqual(Client(self.client.base).request("/api/prefs", {"prefs": {}})[0], 401)
 
+    def test_prefs_from_two_devices_merged(self):
+        self.login()
+        phone = Client(self.client.base)
+        self.login(phone)
+        self.client.request("/api/prefs", {"prefs": {"alarm": 10}})
+        _, me, _ = phone.request("/api/prefs", {"prefs": {"room": True}})   # n'écrase pas l'alerte
+        self.assertEqual((me["prefs"]["alarm"], me["prefs"]["room"]), (10, True))
+        _, me, _ = phone.request("/api/prefs", {"prefs": {"alarm": 7}})     # valeur invalide ignorée
+        self.assertEqual(me["prefs"]["alarm"], 10)
+
     def test_users_isolated(self):
         a, b = Client(self.client.base), Client(self.client.base)
         me_a = self.login(a, '{"x":1}')[1]
