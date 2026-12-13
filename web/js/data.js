@@ -10,7 +10,7 @@ const APP_CONFIG = {
   version: "v0.4.0",
   // Page explicative du projet : web/projet.html, publiée sur todomika.fr
   // par deploy/export-projet.py.
-  aboutUrl: "https://todomika.fr/projects/syncp/",   // adresse actuelle sur OVH, renommée avec la refonte de la page
+  aboutUrl: "https://todomika.fr/projects/cloche/",   // page de présentation sur OVH
   // Site principal.
   mainSiteUrl: "https://todomika.fr",
   githubUrl: "https://github.com/Lucoop/Pronote-Calendar-Sync",
