@@ -116,6 +116,34 @@ def stamp(iso):
     return dt.datetime.fromisoformat(iso).astimezone(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
+def local(iso):
+    """Heure de Paris (« 20261215T100500 ») : avec TZID, l'iPhone n'ajoute pas « (… GMT) »
+    sous chaque cours, comme il le fait pour des heures données en UTC."""
+    return dt.datetime.fromisoformat(iso).astimezone(TZ).strftime("%Y%m%dT%H%M%S")
+
+
+# Fuseau Europe/Paris (heure d'été du dernier dimanche de mars au dernier dimanche d'octobre).
+VTIMEZONE = [
+    "BEGIN:VTIMEZONE",
+    "TZID:Europe/Paris",
+    "BEGIN:DAYLIGHT",
+    "TZOFFSETFROM:+0100",
+    "TZOFFSETTO:+0200",
+    "TZNAME:CEST",
+    "DTSTART:19700329T020000",
+    "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+    "END:DAYLIGHT",
+    "BEGIN:STANDARD",
+    "TZOFFSETFROM:+0200",
+    "TZOFFSETTO:+0100",
+    "TZNAME:CET",
+    "DTSTART:19701025T030000",
+    "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+]
+
+
 def alarm(minutes, text):
     return ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + escape(text),
             f"TRIGGER:-PT{minutes}M", "END:VALARM"]
@@ -133,6 +161,8 @@ def ical(state, name="Pronote", prefs=None):
         # Suggestion de rafraîchissement : iOS reste libre de l'ignorer.
         "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
         "X-PUBLISHED-TTL:PT1H",
+        "X-WR-TIMEZONE:Europe/Paris",
+        *VTIMEZONE,
     ]
     events = state["events"] if state else []
     updated = state["updated_at"] if state else dt.datetime.now(dt.timezone.utc).isoformat()
@@ -144,8 +174,8 @@ def ical(state, name="Pronote", prefs=None):
             "BEGIN:VEVENT",
             "UID:" + e["uid"] + "@cloche",
             "DTSTAMP:" + stamp(updated),
-            "DTSTART:" + stamp(e["start"]),
-            "DTEND:" + stamp(e["end"]),
+            "DTSTART;TZID=Europe/Paris:" + local(e["start"]),
+            "DTEND;TZID=Europe/Paris:" + local(e["end"]),
             "SUMMARY:" + escape(title),
             "LOCATION:" + escape(e["room"]),
             "DESCRIPTION:" + escape(about),
