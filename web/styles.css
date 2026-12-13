@@ -735,21 +735,44 @@ code {
   display: flex;
   flex-direction: column;
 }
-/* Dynamic Island (téléphone de l'intro et téléphones des vues) */
+/* Encoche (téléphone de l'intro et téléphones des vues) : collée au bord du haut,
+   de la couleur du contour, l'heure et la batterie de part et d'autre */
 .demo-screen::before,
 .view-phone::after {
   content: "";
   position: absolute;
   z-index: 2;
   left: 50%;
-  width: 31%;
-  aspect-ratio: 3.4;
-  border-radius: 999px;
-  background: #000;
+  width: 42%;
+  aspect-ratio: 5;
+  border-radius: 0 0 14px 14px;
+  background: #1b2230;
   transform: translateX(-50%);
 }
-.demo-screen::before { top: 1.4%; }
-.view-phone::after { top: calc(1.4% + 6px); }
+.demo-screen::before { top: 0; }
+.view-phone::after { top: 8px; }
+/* barre d'état : l'heure à gauche de l'encoche, la batterie à droite */
+.demo-status {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 100 / 8.4;               /* même hauteur que l'encoche (42 % de large, ratio 5) */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 11% 0 13%;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1c1c1e;
+}
+.demo-battery {
+  position: relative;
+  width: 19px;
+  height: 9px;
+  border: 1px solid rgba(28, 28, 30, 0.45);
+  border-radius: 3px;
+}
+.demo-battery::before { content: ""; position: absolute; inset: 1px 4px 1px 1px; border-radius: 1px; background: #1c1c1e; }
+.demo-battery::after { content: ""; position: absolute; top: 2px; right: -3px; width: 1.5px; height: 3px; border-radius: 0 1px 1px 0; background: rgba(28, 28, 30, 0.45); }
 .demo-top { padding: 30px 12px 0; border-bottom: 1px solid #e5e5ea; }
 .demo-month { display: block; font-size: 17px; font-weight: 600; }
 .demo-month::before { content: "‹ "; color: #1c1c1e; }
@@ -981,6 +1004,7 @@ code {
   .views-stage { padding-top: var(--s-5); padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
   .view { padding: var(--s-3) var(--s-4) var(--s-4); }
   .view-phone { padding: 6px; border-radius: 34px; }
+  .view-phone::after { top: 6px; border-radius: 0 0 10px 10px; }
   .view-phone img { border-radius: 28px; }
   .about-faq summary { padding: var(--s-4); }
   .about-faq details p { padding: 0 var(--s-4) var(--s-4); }
