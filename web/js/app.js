@@ -745,10 +745,10 @@ const SLIDE = { duration: 300, easing: EASE };
 let previousView = null;
 let slide = null;   // { ghost, anims } de la transition en cours
 
-/** Le menu est horizontal sur mobile (en haut), vertical sur ordi (à droite) :
-    les pages glissent dans le même axe que le menu. */
+/** Les pages glissent de côté, sur téléphone comme sur ordi (même si le menu
+    est vertical sur ordi) : Accueil à gauche, Logs à droite. */
 const MOBILE = matchMedia("(max-width: 640px)");
-const slideAxis = () => (MOBILE.matches ? "X" : "Y");
+const slideAxis = () => "X";
 
 /** Sens du changement de menu : +1 vers la droite (ou le bas), -1 vers la gauche (ou le haut), 0 sinon. */
 function menuDirection(from, to) {
@@ -785,7 +785,6 @@ function prepareSlide(dir) {
   return () => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const axis = slideAxis();
-    // sur ordi, les pages sont empilées comme le menu : elles glissent de haut en bas
     const size = axis === "X"
       ? Math.min(viewEl.offsetWidth + 24, innerWidth)
       : Math.min(Math.max(viewEl.offsetHeight, ghost.offsetHeight) + 24, innerHeight);
@@ -928,7 +927,7 @@ async function navigateTo(view, { focus = true, replace = false } = {}) {
   PixelReveal.clear();
   viewEl.innerHTML = html;
   if (BINDERS[view] && viewEl.querySelector("form, button")) BINDERS[view]();
-  // pixels : dans le sens du changement de menu (côté sur mobile, vertical sur ordi) ;
+  // pixels : dans le sens du changement de menu (de côté) ;
   // sans changement de menu, de haut en bas (défilement)
   // sur téléphone, tous les blocs apparaissent d'un coup, sans attendre le défilement
   PixelReveal.watch(viewEl.querySelectorAll("[data-px]"), { menuDir: dir, axis: slideAxis() === "X" ? "x" : "y", all: MOBILE.matches });
