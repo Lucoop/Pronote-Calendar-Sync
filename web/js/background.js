@@ -1,5 +1,5 @@
-/* Fond animé de SyncP : PixelBlast (React Bits, porté sans React dans pixel-blast.js).
-   Chaque projet du site a son propre fond ; celui-ci est celui de SyncP,
+/* Fond animé de Cloche : PixelBlast (React Bits, porté sans React dans pixel-blast.js).
+   Chaque projet du site a son propre fond ; celui-ci est celui de Cloche,
    sur toutes ses pages (application et page « Le projet »).
    La page doit contenir <div class="bg-blast" id="bg-blast" aria-hidden="true"></div>.
    L'animation se met en pause toute seule quand l'onglet est caché. */

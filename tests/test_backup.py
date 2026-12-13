@@ -5,16 +5,16 @@ from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
 
-from syncp.backup import decrypt_backup, make_backup
-from syncp.db import Database
-from syncp.secrets_box import SecretBox
+from cloche.backup import MAGIC, OLD_MAGIC, decrypt_backup, make_backup
+from cloche.db import Database
+from cloche.secrets_box import SecretBox
 
 
 class Backup(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
-        self.db = Database(self.dir / "syncp.sqlite")
+        self.db = Database(self.dir / "cloche.sqlite")
         self.db.upsert_user("id", "Élève Secret", "Lycée", "hash")
         self.box = SecretBox.from_file(self.dir / "secret.key")
 
@@ -22,8 +22,8 @@ class Backup(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_roundtrip_and_encrypted(self):
-        path = make_backup(self.dir / "syncp.sqlite", self.box, self.dir / "backups")
-        self.assertTrue(path.name.startswith("syncp-") and path.name.endswith(".sqlite.enc"))
+        path = make_backup(self.dir / "cloche.sqlite", self.box, self.dir / "backups")
+        self.assertTrue(path.name.startswith("cloche-") and path.name.endswith(".sqlite.enc"))
         raw = path.read_bytes()
         self.assertNotIn("Élève Secret".encode(), raw)
         self.assertNotIn(b"SQLite format", raw)
@@ -36,8 +36,14 @@ class Backup(unittest.TestCase):
         finally:
             c.close()
 
+    def test_backup_from_before_rename_readable(self):
+        path = make_backup(self.dir / "cloche.sqlite", self.box, self.dir / "backups")
+        old = self.dir / "old.sqlite.enc"
+        old.write_bytes(OLD_MAGIC + path.read_bytes()[len(MAGIC):])
+        decrypt_backup(old, self.box, self.dir / "restored.sqlite")
+
     def test_wrong_key_refused(self):
-        path = make_backup(self.dir / "syncp.sqlite", self.box, self.dir / "backups")
+        path = make_backup(self.dir / "cloche.sqlite", self.box, self.dir / "backups")
         other = SecretBox.from_file(self.dir / "other.key")
         with self.assertRaises(InvalidTag):
             decrypt_backup(path, other, self.dir / "restored.sqlite")

@@ -10,7 +10,7 @@ web
 Élèves (collège, lycée) qui utilisent Pronote, surtout sur iPhone. Ils viennent une fois pour se connecter et ajouter le calendrier, puis reviennent rarement : vérifier qu'une synchronisation a marché, voir un changement de cours, se reconnecter quand Pronote le demande.
 
 ## Product Purpose
-Cloche (« edt dans ton calendrier », anciennement SyncP) donne à chaque élève un lien de calendrier (iCal/webcal) à ajouter en abonnement sur iOS : l'emploi du temps Pronote apparaît dans l'app Calendrier et se met à jour tout seul. Le but est que ce processus soit le plus simple et le plus rapide possible. Réussite : l'élève est abonné en une ou deux minutes et n'a plus besoin de revenir.
+Cloche (« edt dans ton calendrier ») donne à chaque élève un lien de calendrier (iCal/webcal) à ajouter en abonnement sur iOS : l'emploi du temps Pronote apparaît dans l'app Calendrier et se met à jour tout seul. Le but est que ce processus soit le plus simple et le plus rapide possible. Réussite : l'élève est abonné en une ou deux minutes et n'a plus besoin de revenir.
 
 ## Positioning
 Pas d'app à installer, pas de mot de passe : connexion par le QR code de Pronote + code à 4 chiffres, puis un seul bouton « Ajouter à mon calendrier » (le lien marche aussi dans Google Agenda et les autres agendas, mais l'iPhone reste la cible). Les changements (cours annulé, salle, remplaçant) se répercutent dans le calendrier natif.
@@ -28,7 +28,7 @@ Pas d'app à installer, pas de mot de passe : connexion par le QR code de Pronot
 - Interface en français uniquement.
 
 ## Brand Commitments
-- Nom : Cloche, slogan « edt dans ton calendrier » (anciennement SyncP).
+- Nom : Cloche, slogan « edt dans ton calendrier ».
 - Thème sombre uniquement, palette actuelle conservée : fond `#0B0E13`, surfaces `#111823`, bordures `#293548`, texte `#F1F4FA`, texte secondaire `#8995A8`, accent lavande `#A5A4FF`, succès `#4ADE80`, erreur `#FB7185` (confirmé le 2026-12-10).
 - Animation d'apparition en pixels lumineux : gardée, mais plus discrète (confirmé le 2026-12-10).
 - Ton : tutoiement, phrases courtes et concrètes.

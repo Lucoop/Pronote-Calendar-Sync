@@ -10,11 +10,12 @@ import sqlite3
 from pathlib import Path
 
 CONTEXT = "backup:v1"
-MAGIC = b"SYNCPBK1"
+MAGIC = b"CLOCHEB1"
+OLD_MAGIC = b"SYNC" + b"PBK1"   # sauvegardes faites avant le 2026-12-13, encore relues
 
 
 def make_backup(db_path, box, out_dir):
-    """Écrit out_dir/syncp-AAAAMMJJ-HHMMSS.sqlite.enc et renvoie son chemin."""
+    """Écrit out_dir/cloche-AAAAMMJJ-HHMMSS.sqlite.enc et renvoie son chemin."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
@@ -30,7 +31,7 @@ def make_backup(db_path, box, out_dir):
         blob = MAGIC + box.seal(tmp.read_bytes(), CONTEXT)
     finally:
         tmp.unlink(missing_ok=True)
-    target = out_dir / f"syncp-{stamp}.sqlite.enc"
+    target = out_dir / f"cloche-{stamp}.sqlite.enc"
     part = target.with_suffix(".part")
     part.write_bytes(blob)
     part.replace(target)
@@ -40,9 +41,10 @@ def make_backup(db_path, box, out_dir):
 def decrypt_backup(src, box, dest):
     """Déchiffre une sauvegarde vers dest (une base SQLite normale)."""
     blob = Path(src).read_bytes()
-    if not blob.startswith(MAGIC):
-        raise ValueError("ce fichier n'est pas une sauvegarde SyncP")
-    data = box.open(blob[len(MAGIC):], CONTEXT)  # échoue si la clé n'est pas la bonne
+    head = next((m for m in (MAGIC, OLD_MAGIC) if blob.startswith(m)), None)
+    if not head:
+        raise ValueError("ce fichier n'est pas une sauvegarde Cloche")
+    data = box.open(blob[len(head):], CONTEXT)  # échoue si la clé n'est pas la bonne
     dest = Path(dest)
     if dest.exists():
         raise FileExistsError(f"{dest} existe déjà")

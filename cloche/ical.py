@@ -132,7 +132,7 @@ def ical(state, name="Pronote", prefs=None):
         about = "\n".join(x for x in (e.get("status", ""), e["teacher"]) if x)
         lines += [
             "BEGIN:VEVENT",
-            "UID:" + e["uid"] + "@syncp",       # suffixe d'origine gardé : les UID ne changent pas
+            "UID:" + e["uid"] + "@cloche",
             "DTSTAMP:" + stamp(updated),
             "DTSTART:" + stamp(e["start"]),
             "DTEND:" + stamp(e["end"]),

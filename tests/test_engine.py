@@ -1,8 +1,8 @@
 import datetime as dt
 import unittest
 
-from syncp.engine import TZ, changes, normalize, reconcile, scheduled, suspicious_empty_week, window
-from syncp.ical import clean_prefs, ical, soften
+from cloche.engine import TZ, changes, normalize, reconcile, scheduled, suspicious_empty_week, window
+from cloche.ical import clean_prefs, ical, soften
 
 T = dt.datetime(2026, 11, 23, 5, tzinfo=TZ)  # lundi
 
