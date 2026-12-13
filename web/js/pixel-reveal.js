@@ -220,8 +220,12 @@ const PixelReveal = (() => {
     let k = 0;
     for (const el of elements) {
       el.classList.add(HIDDEN);
+      // titre juste avant le bloc, ou titre de la section dont c'est le premier bloc
       const prev = el.previousElementSibling;
-      const title = prev && prev.classList.contains("section-title") ? prev : null;
+      const sec = el.closest("section");
+      const head = sec?.querySelector(":scope > .section-title");
+      const title = prev?.classList.contains("section-title") ? prev
+        : head && sec.querySelector("[data-px]") === el ? head : null;
       title?.classList.add(HIDDEN);
       const onScreen = menuDir && el.getBoundingClientRect().top < innerHeight;
       const card = { el, title, started: false, dir: 1, axis: "y", menuDir: onScreen ? menuDir : 0, menuAxis: axis, p: 0, w: 0, h: 0, n: 0 };
