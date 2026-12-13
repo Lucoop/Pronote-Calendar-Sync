@@ -3,7 +3,7 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TZ=Europe/Paris
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY syncp /app/syncp
+COPY cloche /app/cloche
 COPY web /app/web
 USER 1000:1000
-CMD ["python", "-m", "syncp", "serve"]
+CMD ["python", "-m", "cloche", "serve"]

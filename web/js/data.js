@@ -10,12 +10,11 @@ const APP_CONFIG = {
   version: "v0.4.0",
   // Page explicative du projet : web/projet.html, publiée sur todomika.fr
   // par deploy/export-projet.py.
-  aboutUrl: "https://todomika.fr/projects/syncp/",
+  aboutUrl: "https://todomika.fr/projects/syncp/",   // adresse actuelle sur OVH, renommée avec la refonte de la page
   // Site principal.
   mainSiteUrl: "https://todomika.fr",
   githubUrl: "https://github.com/Lucoop/Pronote-Calendar-Sync",
-  storageKey: "syncp:settings",                 // nom d'origine gardé : réglages conservés
-  legacyStorageKey: "pronote-cloud:settings",   // ancien nom, relu une fois
+  storageKey: "cloche:settings",
 };
 
 /* La fréquence de rafraîchissement d'un abonnement .ics est décidée
@@ -123,8 +122,7 @@ async function deleteAccount() {
 
 function getSettings() {
   try {
-    const raw = localStorage.getItem(APP_CONFIG.storageKey)
-      ?? localStorage.getItem(APP_CONFIG.legacyStorageKey);
+    const raw = localStorage.getItem(APP_CONFIG.storageKey);
     const stored = raw ? JSON.parse(raw) : {};
     const out = { ...DEFAULT_SETTINGS };
     for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in stored) out[k] = stored[k];

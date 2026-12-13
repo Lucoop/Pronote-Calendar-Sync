@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Mise à jour automatique de SyncP sur le serveur.
+# Mise à jour automatique de Cloche sur le serveur.
 #
-# Lancé toutes les 5 minutes par syncp-update.timer (voir deploy/install.sh).
+# Lancé toutes les 5 minutes par cloche-update.timer (voir deploy/install.sh).
 # Si la branche suivie a de nouveaux commits sur GitHub :
 #   1. avance la copie locale (fast-forward uniquement, jamais de réécriture),
 #   2. reconstruit et relance les conteneurs,
@@ -13,15 +13,15 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-BRANCH="${SYNCP_BRANCH:-develop/cloud}"
+BRANCH="${CLOCHE_BRANCH:-develop/cloud}"
 COMPOSE=(docker compose --profile tunnel)
 STATE=data/.deployed           # dernière version mise en ligne avec succès
 FAILED=data/.deploy-failed     # dernière version qui a échoué
 
-exec 9>"/tmp/syncp-update.lock"
+exec 9>"/tmp/cloche-update.lock"
 flock -n 9 || exit 0   # une mise à jour est déjà en cours
 
-log() { echo "[syncp-update] $*"; }
+log() { echo "[cloche-update] $*"; }
 
 healthy() {
     for _ in $(seq 1 30); do

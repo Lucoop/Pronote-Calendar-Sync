@@ -504,7 +504,7 @@ select:disabled { opacity: 0.5; }
   *, *::before, *::after { transition: none !important; }
 }
 
-/* ---------- Connexion / compte (serveur SyncP) ---------- */
+/* ---------- Connexion / compte (serveur Cloche) ---------- */
 body.logged-out .rail { display: none; }
 
 .intro { margin-top: calc(var(--s-3) * -1); }
@@ -753,7 +753,7 @@ code {
   .about-faq details p { padding: 0 var(--s-4) var(--s-4); }
 }
 
-/* ---------- Fond PixelBlast (toutes les pages de SyncP, js/background.js) ---------- */
+/* ---------- Fond PixelBlast (toutes les pages de Cloche, js/background.js) ---------- */
 .bg-blast {
   position: fixed;
   inset: 0;

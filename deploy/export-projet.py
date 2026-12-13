@@ -1,10 +1,10 @@
-"""Exporte la page explicative pour todomika.fr/projects/syncp/.
+"""Exporte la page explicative pour todomika.fr/projects/cloche/.
 
 La page est écrite une seule fois, dans web/projet.html. Ce script en fait
 une copie autonome (page + CSS + JS + icônes) dont les liens pointent vers le site
-SyncP en ligne, prête à être envoyée par FTP sur l'hébergement OVH :
+Cloche en ligne, prête à être envoyée par FTP sur l'hébergement OVH :
 
-    python deploy/export-projet.py            -> dist/projects/syncp/
+    python deploy/export-projet.py            -> dist/projects/cloche/
     puis copier le dossier dist/projects/ à la racine du site (www/)
 """
 
@@ -14,12 +14,12 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from syncp.server import versioned  # noqa: E402  (?v= sur les liens JS/CSS)
+from cloche.server import versioned  # noqa: E402  (?v= sur les liens JS/CSS)
 WEB = ROOT / "web"
-OUT = ROOT / "dist" / "projects" / "syncp"
+OUT = ROOT / "dist" / "projects" / "cloche"
 APP = "https://cloche.todomika.fr"
 
-# Liens relatifs au site SyncP -> adresses absolues.
+# Liens relatifs au site Cloche -> adresses absolues.
 LINKS = {
     'href="/#connexion"': f'href="{APP}/#connexion"',
     'href="/"': f'href="{APP}/"',

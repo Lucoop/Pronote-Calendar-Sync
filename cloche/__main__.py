@@ -1,11 +1,10 @@
-"""Point d'entrée : python -m syncp [serve | once | users | backup | decrypt-backup]
+"""Point d'entrée : python -m cloche [serve | once | users | backup | decrypt-backup]
 
 Variables d'environnement :
   DATA_DIR       dossier des données (base + clé)         défaut : data
   HOST / PORT    adresse d'écoute                           défaut : 127.0.0.1 / 8080
   PUBLIC_URL     adresse publique du site                   défaut : http://localhost:8080
   TRUST_PROXY    1 si derrière Cloudflare Tunnel            défaut : 0
-  OLD_HOSTS      anciennes adresses (virgules) : iCal servi, reste redirigé   défaut : aucune
   PRONOTE_HOSTS  domaines Pronote autorisés (virgules)      défaut : index-education.net
   DEMO           1 = faux Pronote, base séparée             défaut : 0
 """
@@ -28,7 +27,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    parser = argparse.ArgumentParser(prog="syncp")
+    parser = argparse.ArgumentParser(prog="cloche")
     parser.add_argument("command", nargs="?", default="serve",
                         choices=["serve", "once", "users", "backup", "decrypt-backup"])
     parser.add_argument("files", nargs="*", help="decrypt-backup : SAUVEGARDE.enc SORTIE.sqlite")
@@ -42,7 +41,7 @@ def main():
     demo = os.getenv("DEMO", "0") == "1"
     data = Path(os.getenv("DATA_DIR", "data"))
     data.mkdir(parents=True, exist_ok=True)
-    db_path = data / ("demo.sqlite" if demo else "syncp.sqlite")
+    db_path = data / ("demo.sqlite" if demo else "cloche.sqlite")
     box = SecretBox.from_file(data / "secret.key")
 
     if args.command == "backup":
@@ -52,7 +51,7 @@ def main():
         return
     if args.command == "decrypt-backup":
         if len(args.files) != 2:
-            raise SystemExit("Usage : python -m syncp decrypt-backup SAUVEGARDE.enc SORTIE.sqlite")
+            raise SystemExit("Usage : python -m cloche decrypt-backup SAUVEGARDE.enc SORTIE.sqlite")
         print(decrypt_backup(args.files[0], box, args.files[1]))
         return
 
@@ -77,11 +76,10 @@ def main():
     port = int(os.getenv("PORT", "8080"))
     app = App(db, box, provider, syncer, WEB_DIR,
               os.getenv("PUBLIC_URL", f"http://localhost:{port}"),
-              trust_proxy=os.getenv("TRUST_PROXY", "0") == "1",
-              old_hosts=[h.strip() for h in os.getenv("OLD_HOSTS", "").split(",") if h.strip()])
+              trust_proxy=os.getenv("TRUST_PROXY", "0") == "1")
     server = make_server(app, os.getenv("HOST", "127.0.0.1"), port)
     threading.Thread(target=syncer.run_forever, daemon=True).start()
-    logging.getLogger("syncp").info("Cloche démarré sur %s (démo=%s)", app.public_url, demo)
+    logging.getLogger("cloche").info("Cloche démarré sur %s (démo=%s)", app.public_url, demo)
     server.serve_forever()
 
 

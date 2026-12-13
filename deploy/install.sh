@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installe les tâches automatiques (timers systemd) :
-#   - syncp-update : mise à jour depuis GitHub, toutes les 5 minutes
-#   - syncp-backup : sauvegarde chiffrée, chaque nuit à 4 h 15
+#   - cloche-update : mise à jour depuis GitHub, toutes les 5 minutes
+#   - cloche-backup : sauvegarde chiffrée, chaque nuit à 4 h 15
 # À lancer sur le serveur, depuis le dossier du projet :
 #   bash deploy/install.sh
 # Peut être relancé sans risque (par exemple après une mise à jour de ce script).
@@ -25,8 +25,8 @@ install_unit() {
     printf '%s\n' "$2" | sudo tee "/etc/systemd/system/$1" >/dev/null
 }
 
-install_unit syncp-update.service "[Unit]
-Description=Mise à jour automatique de SyncP
+install_unit cloche-update.service "[Unit]
+Description=Mise à jour automatique de Cloche
 After=network-online.target docker.service
 Wants=network-online.target
 
@@ -36,8 +36,8 @@ User=$user
 WorkingDirectory=$dir
 ExecStart=$dir/deploy/update.sh"
 
-install_unit syncp-update.timer "[Unit]
-Description=Vérifie les mises à jour de SyncP toutes les 5 minutes
+install_unit cloche-update.timer "[Unit]
+Description=Vérifie les mises à jour de Cloche toutes les 5 minutes
 
 [Timer]
 OnBootSec=2min
@@ -46,8 +46,8 @@ OnUnitActiveSec=5min
 [Install]
 WantedBy=timers.target"
 
-install_unit syncp-backup.service "[Unit]
-Description=Sauvegarde chiffrée de SyncP
+install_unit cloche-backup.service "[Unit]
+Description=Sauvegarde chiffrée de Cloche
 After=docker.service
 
 [Service]
@@ -56,8 +56,8 @@ User=$user
 WorkingDirectory=$dir
 ExecStart=$dir/deploy/backup.sh"
 
-install_unit syncp-backup.timer "[Unit]
-Description=Sauvegarde de SyncP chaque nuit
+install_unit cloche-backup.timer "[Unit]
+Description=Sauvegarde de Cloche chaque nuit
 
 [Timer]
 OnCalendar=*-*-* 04:15
@@ -67,7 +67,7 @@ Persistent=true
 WantedBy=timers.target"
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now syncp-update.timer syncp-backup.timer
+sudo systemctl enable --now cloche-update.timer cloche-backup.timer
 echo "Installé."
-echo "  Mises à jour : sudo journalctl -u syncp-update -n 30"
-echo "  Sauvegardes  : sudo journalctl -u syncp-backup -n 30"
+echo "  Mises à jour : sudo journalctl -u cloche-update -n 30"
+echo "  Sauvegardes  : sudo journalctl -u cloche-backup -n 30"

@@ -8,20 +8,15 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from syncp.db import Database
-from syncp.engine import TZ
-from syncp.pronote import AuthExpired, DemoProvider, LoginError, check_pronote_url, check_qr
-from syncp.secrets_box import SecretBox
-from syncp.server import App, make_server
-from syncp.sync import Syncer
+from cloche.db import Database
+from cloche.engine import TZ
+from cloche.pronote import AuthExpired, DemoProvider, LoginError, check_pronote_url, check_qr
+from cloche.secrets_box import SecretBox
+from cloche.server import App, make_server
+from cloche.sync import Syncer
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 T = dt.datetime(2026, 11, 23, 7, tzinfo=TZ)
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
 
 
 class Client:
@@ -82,7 +77,7 @@ class Server(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"<title>Cloche</title>", body)
         self.assertIn("default-src 'self'", h["Content-Security-Policy"])
-        self.assertEqual(self.client.request("/../syncp/db.py")[0], 404)
+        self.assertEqual(self.client.request("/../cloche/db.py")[0], 404)
 
     def test_assets_versioned(self):
         """Les liens JS/CSS portent l'empreinte du fichier : une mise à jour change l'adresse."""
@@ -181,21 +176,6 @@ class Server(unittest.TestCase):
         self.assertIn(b"TRIGGER:-PT10M", self.client.request(path)[1])
         self.assertEqual(Client(self.client.base).request("/api/prefs", {"prefs": {}})[0], 401)
 
-    def test_old_host_redirected_but_ical_served(self):
-        _, me, _ = self.login()
-        path = "/" + me["icalUrl"].split("/", 3)[3]
-        self.app.old_hosts = {"syncp.todomika.fr"}
-        for p, code in ((path, 200), ("/#profil", 301), ("/api/me", 301)):
-            req = urllib.request.Request(self.client.base + p, headers={"Host": "syncp.todomika.fr"})
-            opener = urllib.request.build_opener(NoRedirect)
-            try:
-                status = opener.open(req).status
-            except urllib.error.HTTPError as e:
-                status = e.code
-                if code == 301:
-                    self.assertEqual(e.headers["Location"], self.app.public_url + p.split("#")[0])
-            self.assertEqual(status, code, p)
-
     def test_users_isolated(self):
         a, b = Client(self.client.base), Client(self.client.base)
         me_a = self.login(a, '{"x":1}')[1]
@@ -267,7 +247,7 @@ class QrImage(unittest.TestCase):
         import io
         import zxingcpp
         from PIL import Image
-        from syncp.pronote import decode_qr_image
+        from cloche.pronote import decode_qr_image
 
         content = json.dumps(Validation.QR)
         img = Image.fromarray(zxingcpp.create_barcode(content, zxingcpp.BarcodeFormat.QRCode).to_image(scale=8))
@@ -277,7 +257,7 @@ class QrImage(unittest.TestCase):
         self.assertEqual(decode_qr_image(buf.getvalue()), Validation.QR)
 
     def test_bad_images(self):
-        from syncp.pronote import decode_qr_image
+        from cloche.pronote import decode_qr_image
         with self.assertRaises(LoginError):
             decode_qr_image(b"not an image")
         import io

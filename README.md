@@ -1,6 +1,6 @@
 # Cloche — 0.4.0-dev (branche `develop/cloud`)
 
-**Cloche — edt dans ton calendrier** (anciennement SyncP ; le code, le dossier `syncp/` et les noms techniques gardent l'ancien nom). En ligne sur https://cloche.todomika.fr.
+**Cloche — edt dans ton calendrier**. En ligne sur https://cloche.todomika.fr.
 
 Ton emploi du temps Pronote en abonnement calendrier, pour plusieurs élèves. Pensé pour l'iPhone, le lien marche aussi dans Google Agenda et les autres agendas.
 Tout tourne sur un ordinateur de la maison ; aucun service payant.
@@ -20,11 +20,11 @@ Le compte Pronote sert de connexion au site : pas d'email, pas de Supabase.
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-$env:DEMO = '1'; .venv\Scripts\python -m syncp serve
+$env:DEMO = '1'; .venv\Scripts\python -m cloche serve
 ```
 
 Ouvrir http://localhost:8080. En démo : « Je ne peux pas prendre de photo », écrire `{}`, code `0000`.
-`python -m syncp once` lance une synchro tout de suite (les cours de démo changent un peu à chaque fois).
+`python -m cloche once` lance une synchro tout de suite (les cours de démo changent un peu à chaque fois).
 
 Tests : `.venv\Scripts\python -m unittest discover -s tests -t .`
 
@@ -34,12 +34,12 @@ Tests : `.venv\Scripts\python -m unittest discover -s tests -t .`
 cp .env.example .env          # puis remplir PUBLIC_URL et TUNNEL_TOKEN
 mkdir -p data && chmod 700 data
 docker compose --profile tunnel up -d --build
-docker compose logs --tail=30 syncp
+docker compose logs --tail=30 cloche
 ```
 
-- `data/syncp.sqlite` : comptes, cours, logs. `data/secret.key` : clé de chiffrement. **Sauvegarder les deux, séparément** : sans la clé, les jetons Pronote sont illisibles (il suffit alors que chacun se reconnecte).
+- `data/cloche.sqlite` : comptes, cours, logs. `data/secret.key` : clé de chiffrement. **Sauvegarder les deux, séparément** : sans la clé, les jetons Pronote sont illisibles (il suffit alors que chacun se reconnecte).
 - Le site n'écoute que sur `127.0.0.1:8080`. L'accès depuis internet passe par Cloudflare Tunnel (service `cloudflared`), sans ouvrir de port sur la box.
-- Dans Cloudflare Zero Trust > Networks > Tunnels : créer un tunnel, copier son jeton dans `.env`, puis ajouter l'adresse publique `cloche.todomika.fr` → `http://syncp:8080` (et garder `syncp.todomika.fr`, l'ancienne adresse, pour les liens déjà abonnés : `OLD_HOSTS` dans `.env`). **Ne pas** ajouter de règle Cloudflare Access (chaque connexion Access compte dans la limite gratuite de 50).
+- Dans Cloudflare Zero Trust > Networks > Tunnels : créer un tunnel, copier son jeton dans `.env`, puis ajouter l'adresse publique `cloche.todomika.fr` → `http://cloche:8080`. **Ne pas** ajouter de règle Cloudflare Access (chaque connexion Access compte dans la limite gratuite de 50).
 
 ## Branches et mise à jour automatique
 
@@ -55,41 +55,41 @@ bash deploy/install.sh
 Toutes les 5 minutes, `deploy/update.sh` regarde si `develop/cloud` a de nouveaux commits sur GitHub, ou si la version en ligne (`data/.deployed`) n'est pas celle du dossier (après un `git pull` à la main). Si oui : `git merge --ff-only`, reconstruction des conteneurs, puis vérification que le site répond. Si le site ne répond pas dans la minute, retour automatique à la dernière version qui marchait ; la version en échec n'est pas réessayée tant qu'un nouveau commit n'arrive pas. `data/` et `.env` ne sont jamais touchés. Un historique réécrit (push forcé) est refusé.
 
 ```sh
-journalctl -u syncp-update -n 30          # dernières mises à jour
-sudo systemctl start syncp-update         # vérifier tout de suite
-sudo systemctl disable --now syncp-update.timer   # couper la mise à jour automatique
+journalctl -u cloche-update -n 30          # dernières mises à jour
+sudo systemctl start cloche-update         # vérifier tout de suite
+sudo systemctl disable --now cloche-update.timer   # couper la mise à jour automatique
 ```
 
 Commandes utiles :
 
 ```sh
-docker compose exec syncp python -m syncp users                 # liste des comptes
-docker compose exec syncp python -m syncp once                  # synchro de tout le monde
-docker compose exec syncp python -m syncp once --user 3 --allow-empty   # semaine réellement vide
+docker compose exec cloche python -m cloche users                 # liste des comptes
+docker compose exec cloche python -m cloche once                  # synchro de tout le monde
+docker compose exec cloche python -m cloche once --user 3 --allow-empty   # semaine réellement vide
 ```
 
 ## Sauvegardes
 
-Chaque nuit à 4 h 15 (`syncp-backup.timer`, installé par `deploy/install.sh`), `deploy/backup.sh` :
+Chaque nuit à 4 h 15 (`cloche-backup.timer`, installé par `deploy/install.sh`), `deploy/backup.sh` :
 
-1. fait une copie cohérente de la base, **chiffrée** avec `data/secret.key` (`python -m syncp backup`) ;
+1. fait une copie cohérente de la base, **chiffrée** avec `data/secret.key` (`python -m cloche backup`) ;
 2. la copie dans `BACKUP_DIR` (autre disque) et y garde 30 jours ;
-3. si `SUPABASE_URL` et `SUPABASE_SECRET_KEY` sont remplis, l'envoie dans le bucket privé `SUPABASE_BUCKET` : 7 fichiers tournants `syncp-Mon.sqlite.enc` … `syncp-Sun.sqlite.enc`.
+3. si `SUPABASE_URL` et `SUPABASE_SECRET_KEY` sont remplis, l'envoie dans le bucket privé `SUPABASE_BUCKET` : 7 fichiers tournants `cloche-Mon.sqlite.enc` … `cloche-Sun.sqlite.enc`.
 
 Les sauvegardes sont illisibles sans `data/secret.key`, qui n'est **jamais** copiée par le script. Il faut la garder une fois pour toutes à part (gestionnaire de mots de passe) : `base64 data/secret.key`.
 
 ```sh
-sudo systemctl start syncp-backup                 # sauvegarder tout de suite
-sudo journalctl -u syncp-backup -n 20             # résultat
+sudo systemctl start cloche-backup                 # sauvegarder tout de suite
+sudo journalctl -u cloche-backup -n 20             # résultat
 ```
 
 Restaurer :
 
 ```sh
-docker compose stop syncp
-docker compose run --rm syncp python -m syncp decrypt-backup /data/backups/FICHIER.sqlite.enc /data/restored.sqlite
-# vérifier, puis remplacer data/syncp.sqlite par data/restored.sqlite (supprimer aussi syncp.sqlite-wal et -shm)
-docker compose start syncp
+docker compose stop cloche
+docker compose run --rm cloche python -m cloche decrypt-backup /data/backups/FICHIER.sqlite.enc /data/restored.sqlite
+# vérifier, puis remplacer data/cloche.sqlite par data/restored.sqlite (supprimer aussi cloche.sqlite-wal et -shm)
+docker compose start cloche
 ```
 
 ## Variables
@@ -125,13 +125,13 @@ docker compose start syncp
 
 | Chemin | Rôle |
 | --- | --- |
-| `syncp/engine.py` | fenêtre de 2 semaines, planning, rapprochement des cours, détection des modifications |
-| `syncp/pronote.py` | connexion Pronote (QR + PIN), lecture des cours, lecture du QR sur une photo, mode démo |
-| `syncp/sync.py` | synchronisation par utilisateur et planification |
-| `syncp/db.py` | base SQLite |
-| `syncp/secrets_box.py` | chiffrement |
-| `syncp/ical.py` | fichier .ics |
-| `syncp/server.py` | site, API, calendriers |
+| `cloche/engine.py` | fenêtre de 2 semaines, planning, rapprochement des cours, détection des modifications |
+| `cloche/pronote.py` | connexion Pronote (QR + PIN), lecture des cours, lecture du QR sur une photo, mode démo |
+| `cloche/sync.py` | synchronisation par utilisateur et planification |
+| `cloche/db.py` | base SQLite |
+| `cloche/secrets_box.py` | chiffrement |
+| `cloche/ical.py` | fichier .ics |
+| `cloche/server.py` | site, API, calendriers |
 | `web/` | le site Cloche |
 | `tests/` | tests |
 

@@ -33,12 +33,12 @@ from .ical import clean_prefs, ical
 from .pronote import LoginError, NeedsAccountPin, decode_qr_image, parse_qr_text
 from .secrets_box import new_token, token_hash
 
-log = logging.getLogger("syncp.http")
+log = logging.getLogger("cloche.http")
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 
-COOKIE = "syncp_session"
+COOKIE = "cloche_session"
 SESSION_DAYS = 30
 MAX_BODY = 12 * 1024 * 1024
 ICAL_ROUTE = re.compile(r"^/ical/([A-Za-z0-9_-]{43})\.ics$")
@@ -73,7 +73,7 @@ class RateLimiter:
 
 
 class App:
-    def __init__(self, db, box, provider, syncer, web_dir, public_url, trust_proxy=False, old_hosts=()):
+    def __init__(self, db, box, provider, syncer, web_dir, public_url, trust_proxy=False):
         self.db, self.box, self.provider, self.syncer = db, box, provider, syncer
         self.web_dir = Path(web_dir).resolve()
         self.public_url = public_url.rstrip("/")
@@ -81,9 +81,6 @@ class App:
         self.secure = self.public_url.startswith("https://")
         self.trust_proxy = trust_proxy
         self.limiter = RateLimiter()
-        # anciennes adresses du site (syncp.todomika.fr) : les liens iCal déjà
-        # ajoutés aux calendriers continuent de marcher, le reste est redirigé.
-        self.old_hosts = {h.lower() for h in old_hosts}
 
     # ---------- Comptes ----------
 
@@ -247,9 +244,6 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                 m = ICAL_ROUTE.match(path)
                 if m:
                     return self.calendar(m.group(1))
-                host = (self.headers.get("Host") or "").split(":")[0].lower()
-                if host in app.old_hosts:
-                    return self.send(301, headers={"Location": app.public_url + path})
                 if path == "/api/info":
                     return self.json(200, {"demo": app.provider.demo, "version": __version__})
                 if path == "/api/me":  # null si personne n'est connecté (pas d'erreur 401)

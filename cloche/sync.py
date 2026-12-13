@@ -9,7 +9,7 @@ from .engine import (UTC, active, changes, digest, normalize, now, reconcile,
                      scheduled, suspicious_empty_week, window, local_date)
 from .pronote import AuthExpired
 
-log = logging.getLogger("syncp.sync")
+log = logging.getLogger("cloche.sync")
 
 PAUSE_BETWEEN_USERS = 2  # secondes, pour ne pas solliciter Pronote d'un coup
 

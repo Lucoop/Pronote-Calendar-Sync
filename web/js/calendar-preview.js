@@ -5,7 +5,7 @@
    avec les réglages d'affichage choisis (mis à jour en direct).
 
    La mise en forme des cours reprend exactement celle du serveur
-   (syncp/ical.py : lesson_title, shown, first_of_day) : garder les deux identiques.
+   (cloche/ical.py : lesson_title, shown, first_of_day) : garder les deux identiques.
 
    API : CalendarPreview.mount(el, lessons, { tz })  ->  { update(prefs) }
    ========================================================= */
@@ -15,7 +15,7 @@ const CalendarPreview = (() => {
   const ACRONYMS = new Set(["EPS", "SVT", "SES", "NSI", "EMC", "SI", "LV", "HGGSP", "HLP", "LLCER",
     "AMC", "DNL", "SPC", "STI", "STMG", "ST2S", "TP", "TD", "PC", "MPS", "SNT", "AP"]);
 
-  /* ---------- Mise en forme (miroir de syncp/ical.py) ---------- */
+  /* ---------- Mise en forme (miroir de cloche/ical.py) ---------- */
 
   function removed(e) {
     const s = (e.status || "").toLowerCase();
