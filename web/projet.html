@@ -18,75 +18,104 @@
 
   <main id="contenu" class="about" tabindex="-1">
 
-    <!-- Intro : seule la phrase au chargement ; en défilant (scroll to expand),
-         l'iPhone grandit et les cours arrivent dans l'app Calendrier -->
+    <!-- Intro : seule la phrase au chargement. Un geste de défilement et la page
+         se bloque (scroll snapping) sur l'iPhone, où les cours du 14 et du 15
+         arrivent dans l'app Calendrier -->
     <section class="intro" id="intro">
+      <span class="snap-point" aria-hidden="true"></span>
+      <span class="snap-point" aria-hidden="true"></span>
       <div class="intro-stage">
         <h1 class="intro-title">Ton emploi du temps Pronote, dans ton calendrier.</h1>
         <div class="demo-phone" aria-hidden="true">
           <div class="demo-screen">
-            <div class="demo-status" aria-hidden="true"><span>9:41</span><span class="demo-battery"></span></div>
+            <div class="demo-status"><span>9:41</span><span class="demo-battery"></span></div>
             <div class="demo-top">
               <span class="demo-month">Décembre</span>
               <div class="demo-week">
-                <span>L<b>14</b></span><span class="is-day">M<b>15</b></span><span>M<b>16</b></span><span>J<b>17</b></span><span>V<b>18</b></span><span class="is-off">S<b>19</b></span><span class="is-off">D<b>20</b></span>
+                <span class="is-day">L<b>14</b></span><span class="is-day">M<b>15</b></span><span>M<b>16</b></span><span>J<b>17</b></span><span>V<b>18</b></span><span class="is-off">S<b>19</b></span><span class="is-off">D<b>20</b></span>
               </div>
-              <span class="demo-date">mar. 15 déc.</span>
+              <div class="demo-dates"><span>lun. 14 déc.</span><span>mar. 15 déc.</span></div>
             </div>
             <div class="demo-day" id="demo-day"></div>
           </div>
         </div>
-        <p class="intro-hint" aria-hidden="true">Fais défiler</p>
+        <a class="intro-hint" href="#pourquoi" aria-label="Descendre">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></svg>
+        </a>
       </div>
     </section>
 
-    <section class="about-hero">
-      <div class="about-hero-text">
-        <p class="about-lead">
-          Abonne-toi une fois à ton lien Cloche : tes cours arrivent dans l'app Calendrier,
-          à côté du reste, et se corrigent tout seuls quand un cours est annulé ou change de salle.
-        </p>
-        <div class="about-cta">
-          <a class="btn" href="/#connexion">Commencer</a>
-          <a class="btn btn-secondary" href="#comment">Comment ça marche</a>
+    <div class="flow">
+      <!-- Le but du projet à gauche, les captures à droite -->
+      <section class="about-hero" id="pourquoi">
+        <div class="about-hero-text">
+          <h2 class="hero-title">Pourquoi Cloche ?</h2>
+          <p class="about-lead">
+            Ton emploi du temps est sur Pronote, mais tu vis dans ton téléphone. Cloche fait le lien :
+            abonne-toi une fois à ton lien Cloche, et tes cours arrivent dans l'app Calendrier, à côté du reste.
+          </p>
+          <p class="muted">
+            Quand un cours est annulé, déplacé ou change de salle, ton calendrier se corrige tout seul.
+            Tu le vois sur ton écran verrouillé, et une alerte te prévient avant le premier cours si tu veux.
+          </p>
+          <div class="about-cta">
+            <a class="btn" href="/#connexion">Commencer</a>
+            <a class="btn btn-secondary" href="#comment">Comment ça marche</a>
+          </div>
         </div>
-      </div>
-    </section>
-
-    <section id="avantages" class="about-section">
-      <h2 class="section-title">Ce que ça change</h2>
-      <div class="gains">
-        <figure class="gains-shot" data-px>
-          <img src="img/ecran-alerte.webp" width="600" height="1299" loading="lazy"
-               alt="Écran verrouillé d'iPhone : une notification « Philosophie, aujourd'hui à 14 h 30, salle K91 » arrive 30 minutes avant, et le widget Calendrier affiche le même cours." />
-          <figcaption>
-            <h3>Sur ton écran verrouillé</h3>
-            <p class="muted">Ton prochain cours et sa salle dans les widgets, et une alerte avant le premier cours de la journée si tu veux.</p>
-          </figcaption>
-        </figure>
-        <div class="bento">
-          <figure class="card bento-pic" data-px>
-            <img src="img/lundi-mardi.webp" width="720" height="644" loading="lazy"
-                 alt="App Calendrier d'iPhone, lundi 14 et mardi 15 décembre : Sciences vie et terre, Physique-chimie, Philosophie, Mathématiques et les autres cours de la journée." />
+        <div class="hero-shots">
+          <figure class="shot" data-px>
+            <div class="shot-phone">
+              <img src="img/ecran-widget.webp" width="600" height="1299" loading="lazy"
+                   alt="Écran verrouillé d'iPhone : le widget Calendrier affiche le prochain cours, « 2:30 – 3:25 PM, PHILOSOPHIE, K91 »." />
+            </div>
             <figcaption>
-              <h3>Plus besoin d'ouvrir Pronote</h3>
-              <p class="muted">Ton emploi du temps est dans l'app que tu ouvres déjà. Pas d'identifiant, pas de chargement.</p>
+              <h3>Sur ton écran verrouillé</h3>
+              <p class="muted">Ton prochain cours et sa salle, dans les widgets.</p>
             </figcaption>
           </figure>
+          <figure class="shot" data-px>
+            <div class="shot-phone lock" aria-hidden="true">
+              <div class="lock-screen">
+                <div class="demo-status"><span></span><span class="demo-battery"></span></div>
+                <span class="lock-date">Lun. 14 déc.</span>
+                <span class="lock-time" id="lock-time">9:35</span>
+                <div class="lock-notif" id="lock-notif">
+                  <span class="lock-app"><small>Lun.</small>14</span>
+                  <span class="lock-text"><b>SCIENCES VIE &amp; TERRE</b>aujourd'hui à 10:05</span>
+                  <span class="lock-in" id="lock-in">dans 30 min</span>
+                </div>
+                <div class="lock-widget"><b>10:05 – 11:00</b>SCIENCES VIE &amp; TERRE</div>
+              </div>
+            </div>
+            <figcaption>
+              <h3>Prévenu avant le premier cours</h3>
+              <label class="lock-range">
+                <span class="lock-range-text"><span>Alerte</span><output id="lock-out" for="lock-alarm">30 min avant</output></span>
+                <input type="range" id="lock-alarm" min="15" max="120" step="15" value="30" />
+              </label>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="avantages" class="about-section">
+        <h2 class="section-title">Ce que ça change</h2>
+        <div class="bento">
+          <div class="card bento-tile" data-px>
+            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+            <h3>Plus besoin d'ouvrir Pronote</h3>
+            <p class="muted">Ton emploi du temps est dans l'app que tu ouvres déjà. Pas d'identifiant, pas de chargement.</p>
+          </div>
           <div class="card bento-tile" data-px>
             <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0120 0"/><path d="M5.5 12.5a10 10 0 0113 0"/><path d="M9 16a5 5 0 016 0"/><path d="M3 3l18 18"/></svg>
             <h3>Même sans réseau</h3>
             <p class="muted">Les cours sont gardés sur ton téléphone : ils restent là en mode avion ou au fond du lycée.</p>
           </div>
           <div class="card bento-tile" data-px>
-            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>
-            <h3>Sans mot de passe</h3>
-            <p class="muted">Un QR code Pronote et un code à 4 chiffres. Ton mot de passe ne passe jamais par Cloche.</p>
-          </div>
-          <div class="card bento-tile" data-px>
-            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
-            <h3>Tu pars en un clic</h3>
-            <p class="muted">« Supprimer mon compte » efface tes données de nos serveurs tout de suite.</p>
+            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 00-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0014.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>
+            <h3>Toujours à jour</h3>
+            <p class="muted">Cloche relit ton emploi du temps toutes les heures pendant la journée de cours.</p>
           </div>
           <div class="card bento-wide" data-px>
             <div class="bento-wide-head">
@@ -100,19 +129,31 @@
               <li><strong>Effacé partout.</strong> Après la suppression de ton compte, tes données disparaissent aussi des sauvegardes chiffrées au bout de 30 jours au plus.</li>
             </ul>
           </div>
+          <div class="card bento-tile" data-px>
+            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>
+            <h3>Sans mot de passe</h3>
+            <p class="muted">Un QR code Pronote et un code à 4 chiffres. Ton mot de passe ne passe jamais par Cloche.</p>
+          </div>
+          <div class="card bento-tile" data-px>
+            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
+            <h3>Tu pars en un clic</h3>
+            <p class="muted">« Supprimer mon compte » efface tes données de nos serveurs tout de suite.</p>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
-    <!-- Les vues : la page défile de gauche à droite, une vue à la fois,
-         l'iPhone au milieu et l'explication à sa gauche -->
+    <!-- Les vues : un geste de défilement = une vue, qui se bloque sur place
+         (scroll snapping) ; l'iPhone au milieu, l'explication à sa gauche -->
     <section class="views" id="vues" aria-labelledby="vues-titre">
+      <span class="snap-point" aria-hidden="true"></span>
+      <span class="snap-point" aria-hidden="true"></span>
+      <span class="snap-point" aria-hidden="true"></span>
       <div class="views-stage">
         <h2 class="section-title" id="vues-titre">Choisis ton affichage</h2>
         <div class="views-track">
           <figure class="view">
             <figcaption>
-              <span class="view-n">1 / 3</span>
               <h3>Par défaut</h3>
               <p class="muted">Matières en majuscules, cours spéciaux signalés entre parenthèses. Les cours annulés disparaissent.</p>
             </figcaption>
@@ -123,7 +164,6 @@
           </figure>
           <figure class="view">
             <figcaption>
-              <span class="view-n">2 / 3</span>
               <h3>Tout voir</h3>
               <p class="muted">Les cours annulés et les profs absents restent dans ton calendrier, avec la raison.</p>
             </figcaption>
@@ -134,7 +174,6 @@
           </figure>
           <figure class="view">
             <figcaption>
-              <span class="view-n">3 / 3</span>
               <h3>Épuré</h3>
               <p class="muted">Matières en minuscules et salle dans le titre : idéal pour les widgets.</p>
             </figcaption>
@@ -147,6 +186,7 @@
       </div>
     </section>
 
+    <div class="flow">
     <section class="about-section">
       <h2 class="section-title">Marche avec ton agenda</h2>
       <div class="card about-apps" data-px>
@@ -251,6 +291,7 @@
         </details>
       </div>
     </section>
+    </div>
   </main>
 
   <footer class="site-footer">
