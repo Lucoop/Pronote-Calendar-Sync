@@ -4,11 +4,16 @@
     python deploy/upload-projet.py --prune    pareil, et supprime du serveur les fichiers
                                               de ce dossier qui n'existent plus en local
 
-Les accès FTP sont dans .env.ftp, à la racine du dépôt (jamais dans Git, voir
+Les accès sont dans .env.ftp, à la racine du dépôt (jamais dans Git, voir
 .env.ftp.example). Le mot de passe n'est jamais affiché.
 
-La connexion est chiffrée (FTPS). Si l'hébergement ne le permet pas, FTP_PLAIN=1
-dans .env.ftp autorise le FTP simple, où le mot de passe passe en clair.
+Toujours chiffré :
+- port 22 (par défaut) : SFTP, par SSH. Il faut paramiko
+  (pip install -r deploy/requirements-upload.txt), et la clé du serveur doit être
+  connue (~/.ssh/known_hosts, par exemple avec ssh-keyscan) : une clé inconnue ou
+  changée est refusée ;
+- port 21 : FTPS (FTP chiffré), si l'hébergement le propose.
+FTP_PLAIN=1 autorise le FTP simple sur le port 21, où le mot de passe passe en clair.
 
 index.html est envoyé en dernier : la nouvelle page n'apparaît qu'une fois ses
 images, son CSS et son JS en place.
@@ -18,6 +23,7 @@ import ftplib
 import importlib.util
 import pathlib
 import posixpath
+import stat
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -49,58 +55,133 @@ def export():
     mod.main()
 
 
-def connect(env):
-    host, port = env["FTP_HOST"], int(env.get("FTP_PORT") or 21)
-    plain = env.get("FTP_PLAIN") == "1"
-    ftp = ftplib.FTP(timeout=30) if plain else ftplib.FTP_TLS(timeout=30)
-    ftp.connect(host, port)
-    if not plain:
+class Sftp:
+    """Envoi par SFTP (SSH)."""
+
+    def __init__(self, env, port):
         try:
-            ftp.auth()                    # passe en TLS avant d'envoyer l'identifiant
-        except Exception as e:            # FTPS refusé, certificat…
-            raise SystemExit(
-                f"Connexion chiffrée impossible avec {host} ({e}).\n"
-                "Si ton hébergement n'a pas de FTPS, mets FTP_PLAIN=1 dans .env.ftp "
-                "(le mot de passe passera alors en clair)."
-            ) from None
-    try:
-        ftp.login(env["FTP_USER"], env["FTP_PASSWORD"])
-    except ftplib.error_perm as e:
-        raise SystemExit(f"Connexion refusée par {host} : {e}") from None
-    if not plain:
-        ftp.prot_p()                      # chiffre aussi les fichiers, pas seulement le mot de passe
-    print(f"Connecté à {host} ({'FTP simple' if plain else 'FTPS'}).")
-    return ftp
+            import paramiko
+        except ImportError:
+            raise SystemExit("Il manque paramiko : pip install -r deploy/requirements-upload.txt") from None
+        host = env["FTP_HOST"]
+        self.ssh = paramiko.SSHClient()
+        self.ssh.load_system_host_keys()
+        self.ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
+        try:
+            self.ssh.connect(host, port=port, username=env["FTP_USER"], password=env["FTP_PASSWORD"],
+                             timeout=30, allow_agent=False, look_for_keys=False)
+        except paramiko.BadHostKeyException:
+            raise SystemExit(f"La clé SSH de {host} a changé : envoi annulé (vérifie avant de la remplacer).") from None
+        except paramiko.SSHException as e:
+            if "not found in known_hosts" in str(e):
+                raise SystemExit(
+                    f"Clé SSH de {host} inconnue. Ajoute-la une fois :\n"
+                    f"  ssh-keyscan -p {port} {host} >> ~/.ssh/known_hosts"
+                ) from None
+            raise SystemExit(f"Connexion SFTP refusée par {host} : {e}") from None
+        self.sftp = self.ssh.open_sftp()
+        print(f"Connecté à {host} (SFTP).")
+
+    def mkdir(self, path):
+        try:
+            self.sftp.stat(path)
+        except FileNotFoundError:
+            self.sftp.mkdir(path)
+
+    def put(self, local, remote):
+        self.sftp.put(str(local), remote)
+
+    def listdir(self, path):
+        """[(nom, est_un_dossier)] ou None si le dossier n'existe pas."""
+        try:
+            return [(a.filename, stat.S_ISDIR(a.st_mode)) for a in self.sftp.listdir_attr(path)]
+        except FileNotFoundError:
+            return None
+
+    def delete(self, path):
+        self.sftp.remove(path)
+
+    def close(self):
+        self.sftp.close()
+        self.ssh.close()
 
 
-def ensure_dir(ftp, path):
+class Ftp:
+    """Envoi par FTPS (ou FTP simple si FTP_PLAIN=1)."""
+
+    def __init__(self, env, port):
+        host = env["FTP_HOST"]
+        plain = env.get("FTP_PLAIN") == "1"
+        self.ftp = ftp = ftplib.FTP(timeout=30) if plain else ftplib.FTP_TLS(timeout=30)
+        ftp.connect(host, port)
+        if not plain:
+            try:
+                ftp.auth()                # passe en TLS avant d'envoyer l'identifiant
+            except Exception as e:        # FTPS refusé, certificat…
+                raise SystemExit(
+                    f"Connexion chiffrée impossible avec {host} ({e}).\n"
+                    "Essaie le SFTP (FTP_PORT=22). En dernier recours, FTP_PLAIN=1 "
+                    "autorise le FTP simple, où le mot de passe passe en clair."
+                ) from None
+        try:
+            ftp.login(env["FTP_USER"], env["FTP_PASSWORD"])
+        except ftplib.error_perm as e:
+            raise SystemExit(f"Connexion refusée par {host} : {e}") from None
+        if not plain:
+            ftp.prot_p()                  # chiffre aussi les fichiers
+        print(f"Connecté à {host} ({'FTP simple' if plain else 'FTPS'}).")
+
+    def mkdir(self, path):
+        try:
+            self.ftp.mkd(path)
+        except ftplib.error_perm:
+            pass                          # existe déjà
+
+    def put(self, local, remote):
+        with open(local, "rb") as fh:
+            self.ftp.storbinary(f"STOR {remote}", fh)
+
+    def listdir(self, path):
+        try:
+            return [(n, f.get("type") == "dir") for n, f in self.ftp.mlsd(path, facts=["type"])
+                    if n not in (".", "..") and f.get("type") in ("dir", "file")]
+        except ftplib.error_perm:
+            return None
+
+    def delete(self, path):
+        self.ftp.delete(path)
+
+    def close(self):
+        try:
+            self.ftp.quit()
+        except Exception:
+            self.ftp.close()
+
+
+def connect(env):
+    port = int(env.get("FTP_PORT") or 22)
+    return Sftp(env, port) if port == 22 else Ftp(env, port)
+
+
+def ensure_dir(conn, path):
     """Crée path (et ses parents) s'il n'existe pas."""
     cur = ""
     for part in path.strip("/").split("/"):
         cur = f"{cur}/{part}" if cur else part
-        try:
-            ftp.mkd(cur)
-        except ftplib.error_perm:
-            pass                          # existe déjà
+        conn.mkdir(cur)
 
 
-def remote_files(ftp, base):
+def remote_files(conn, base):
     """Fichiers déjà présents sous base, en chemins relatifs."""
     found = []
 
     def walk(rel):
-        here = posixpath.join(base, rel) if rel else base
-        try:
-            entries = list(ftp.mlsd(here, facts=["type"]))
-        except ftplib.error_perm:
-            return
-        for name, facts in entries:
-            if name in (".", ".."):
-                continue
+        entries = conn.listdir(posixpath.join(base, rel) if rel else base)
+        for name, is_dir in entries or []:
             sub = posixpath.join(rel, name) if rel else name
-            if facts.get("type") == "dir":
+            if is_dir:
                 walk(sub)
-            elif facts.get("type") == "file":
+            else:
                 found.append(sub)
 
     walk("")
@@ -116,29 +197,25 @@ def main():
     files = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file())
     files.sort(key=lambda f: f == "index.html")       # index.html en dernier
 
-    ftp = connect(env)
+    conn = connect(env)
     try:
-        ensure_dir(ftp, base)
+        ensure_dir(conn, base)
         for rel in files:
             folder = posixpath.dirname(rel)
             if folder:
-                ensure_dir(ftp, posixpath.join(base, folder))
-            with open(OUT / rel, "rb") as fh:
-                ftp.storbinary(f"STOR {posixpath.join(base, rel)}", fh)
+                ensure_dir(conn, posixpath.join(base, folder))
+            conn.put(OUT / rel, posixpath.join(base, rel))
             print(f"  envoyé  {rel}")
 
-        stale = sorted(set(remote_files(ftp, base)) - set(files))
+        stale = sorted(set(remote_files(conn, base)) - set(files))
         for rel in stale:
             if prune:
-                ftp.delete(posixpath.join(base, rel))
+                conn.delete(posixpath.join(base, rel))
                 print(f"  supprimé  {rel}")
             else:
-                print(f"  en trop sur le serveur (garde, --prune pour supprimer)  {rel}")
+                print(f"  en trop sur le serveur (gardé, --prune pour supprimer)  {rel}")
     finally:
-        try:
-            ftp.quit()
-        except Exception:
-            ftp.close()
+        conn.close()
     print(f"Page projet en ligne : {len(files)} fichiers envoyés dans /{base}.")
 
 
