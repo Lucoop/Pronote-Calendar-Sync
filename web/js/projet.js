@@ -123,15 +123,13 @@ const views = (() => {
   };
 })();
 
-/* ---------- Alerte avant le premier cours : l'écran verrouillé suit le curseur ---------- */
+/* ---------- Alerte avant le premier cours : la notification suit le curseur ---------- */
 (() => {
   const range = document.getElementById("lock-alarm");
   if (!range) return;
   const out = document.getElementById("lock-out");
-  const time = document.getElementById("lock-time");
   const notif = document.getElementById("lock-notif");
   const inText = document.getElementById("lock-in");
-  const FIRST = min("10:05");          // Sciences vie & terre, lundi 14
 
   const span = (m) => {
     const h = Math.floor(m / 60), r = m % 60;
@@ -139,9 +137,7 @@ const views = (() => {
   };
   const render = (pop) => {
     const m = Number(range.value);
-    const at = FIRST - m;
     out.textContent = `${span(m)} avant`;
-    time.textContent = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}`;
     inText.textContent = `dans ${span(m)}`;
     if (pop && !still) {
       notif.classList.remove("is-pop");

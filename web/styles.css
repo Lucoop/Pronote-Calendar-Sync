@@ -685,7 +685,7 @@ html.snap { scroll-snap-type: y mandatory; }
 .snap-point:nth-of-type(3) { top: 200svh; }
 html.snap .flow { scroll-snap-align: start; scroll-margin-top: var(--s-6); }
 html.snap .about-page .site-footer { scroll-snap-align: end; }
-.flow { display: flex; flex-direction: column; gap: var(--about-gap); }
+.flow { display: flex; flex-direction: column; gap: var(--about-gap); padding-bottom: var(--s-6); }   /* fin de bloc : rien contre le bas de l'écran */
 
 /* Intro : seule la phrase au chargement. Un geste et l'iPhone grandit (scroll to
    expand), la vue se bloque, et les cours du 14 et du 15 arrivent un par un.
@@ -744,70 +744,91 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
 @keyframes hint-bob { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(6px); } }
 @media (hover: hover) { .intro-hint:hover { border-color: var(--text-2); } }
 
-/* iPhone : app Calendrier claire, deux jours côte à côte */
+/* iPhone 17 (6,3 pouces, 1206 × 2622) : cadre commun à tous les téléphones de la page.
+   L'écran est un conteneur : la Dynamic Island, la barre d'état et le contenu se
+   règlent en cqw (pour cent de la largeur de l'écran), donc à toutes les tailles. */
+.iphone {
+  position: relative;
+  aspect-ratio: 1206 / 2622;
+  padding: 7px;
+  border-radius: 15% / 6.9%;
+  background: #1b2230;
+  border: 1px solid var(--border);
+}
+.iphone-screen {
+  container-type: inline-size;
+  position: relative;
+  height: 100%;
+  border-radius: 12.6% / 5.8%;
+  overflow: hidden;
+}
+.island {
+  position: absolute;
+  z-index: 3;
+  top: 2.9cqw;
+  left: 50%;
+  width: 31cqw;
+  height: 9.1cqw;
+  border-radius: 999px;
+  background: #000;
+  transform: translateX(-50%);
+}
+/* emplacement d'une capture à venir */
+.iphone-screen.is-placeholder {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, #1e2533, #12161f);
+}
+.ph-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5cqw;
+  font-size: 5cqw;
+  font-weight: 600;
+  color: var(--text-2);
+  text-align: center;
+}
+.ph-label small { font-size: 4cqw; font-weight: 400; color: var(--accent); }
+
+/* iPhone de l'intro : app Calendrier claire, deux jours côte à côte */
 .demo-phone {
   flex: none;
   height: var(--phone-h);
-  aspect-ratio: 9 / 19.5;
-  padding: 9px;
-  border-radius: 46px;
-  background: #1b2230;
-  border: 1px solid var(--border);
   box-shadow: 0 30px 80px -30px rgba(165, 164, 255, 0.35);
   opacity: clamp(0, calc(var(--t) * 3 - 0.6), 1);
   transform: translateY(calc((1 - var(--t)) * 30svh + var(--t) * var(--head) / 2)) scale(calc(0.72 + var(--t) * 0.28));
   transform-origin: 50% 0;
 }
 .demo-screen {
-  position: relative;
-  height: 100%;
-  border-radius: 38px;
-  overflow: hidden;
   background: #fff;
   color: #1c1c1e;
   display: flex;
   flex-direction: column;
 }
-/* Encoche (tous les iPhone de la page) : collée au bord du haut, de la couleur du
-   contour, l'heure et la batterie de part et d'autre */
-.demo-screen::before,
-.view-phone::after,
-.shot-phone::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  width: 42%;
-  aspect-ratio: 5;
-  border-radius: 0 0 14px 14px;
-  background: #1b2230;
-  transform: translateX(-50%);
-}
-.demo-screen::before { top: 0; }
-.view-phone::after, .shot-phone::after { top: 8px; }
-/* barre d'état : l'heure à gauche de l'encoche, la batterie à droite */
+/* barre d'état : l'heure à gauche de la Dynamic Island, la batterie à droite, à sa hauteur */
 .demo-status {
   position: absolute;
   inset: 0 0 auto;
-  aspect-ratio: 100 / 8.4;               /* même hauteur que l'encoche (42 % de large, ratio 5) */
+  height: 14.9cqw;                       /* centre = centre de la Dynamic Island */
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 11% 0 13%;
-  font-size: 11px;
+  padding: 0 9cqw 0 11cqw;
+  font-size: 4.2cqw;
   font-weight: 600;
   color: #1c1c1e;
 }
 .demo-battery {
   position: relative;
-  width: 19px;
-  height: 9px;
+  width: 6.8cqw;
+  height: 3.2cqw;
   border: 1px solid rgba(28, 28, 30, 0.45);
-  border-radius: 3px;
+  border-radius: 1cqw;
 }
-.demo-battery::before { content: ""; position: absolute; inset: 1px 4px 1px 1px; border-radius: 1px; background: #1c1c1e; }
-.demo-battery::after { content: ""; position: absolute; top: 2px; right: -3px; width: 1.5px; height: 3px; border-radius: 0 1px 1px 0; background: rgba(28, 28, 30, 0.45); }
-.demo-top { padding: 30px 12px 0; border-bottom: 1px solid #e5e5ea; }
+.demo-battery::before { content: ""; position: absolute; inset: 1px 1.4cqw 1px 1px; border-radius: 0.5cqw; background: #1c1c1e; }
+.demo-battery::after { content: ""; position: absolute; top: 30%; right: -1.1cqw; width: 0.6cqw; height: 40%; border-radius: 0 1px 1px 0; background: rgba(28, 28, 30, 0.45); }
+.demo-top { padding: 15cqw 12px 0; border-bottom: 1px solid #e5e5ea; }
 .demo-month { display: block; font-size: 17px; font-weight: 600; }
 .demo-month::before { content: "‹ "; color: #1c1c1e; }
 .demo-week { display: grid; grid-template-columns: repeat(7, 1fr); margin: 10px -4px 6px; text-align: center; font-size: 9px; color: #1c1c1e; }
@@ -871,7 +892,7 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
 .intro.is-still .snap-point, .intro.is-still .intro-hint { display: none; }
 .intro.is-still .intro-stage { position: static; height: auto; gap: var(--gap); padding: var(--s-6) 0; }
 .intro.is-still .intro-title { position: static; transform: none; }
-.intro.is-still .demo-phone { --phone-h: min(70svh, 580px); transform: none; }
+.intro.is-still .demo-phone { --phone-h: min(70svh, 580px); transform: none; opacity: 1; }
 
 /* Pourquoi Cloche : le but du projet à gauche, les captures à droite */
 .about-hero {
@@ -881,102 +902,76 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
   gap: var(--s-6);
   scroll-margin-top: var(--s-5);
 }
+/* à l'arrêt, « Pourquoi Cloche ? » occupe seul l'écran, à distance des bords */
+html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
 .about-hero-text { display: flex; flex-direction: column; gap: var(--s-4); }
 .hero-title { font-size: var(--t-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
 .about-lead { font-size: var(--t-l); color: var(--text); }
 .about-cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-2); }
-.hero-shots { display: flex; gap: var(--s-3); }
+.hero-shots { display: flex; gap: var(--s-4); }
+/* l'iPhone seul, et son texte dans une bulle à part, en dessous */
+/* largeur réglée sur la hauteur de l'écran : iPhone + bulle de texte tiennent entre les marges */
 .shot {
-  width: 236px;
+  width: clamp(170px, calc((100svh - var(--s-6) * 2 - 230px) * 1206 / 2622), 236px);
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
+}
+.shot > .iphone { box-shadow: 0 30px 70px -35px rgba(165, 164, 255, 0.35); }
+.shot-text {
   padding: var(--s-4);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
 }
-.shot figcaption h3 { margin-bottom: var(--s-1); }
+.shot-text h3 { margin-bottom: var(--s-1); }
 
-/* cadre d'iPhone des captures (vues et Pourquoi Cloche) */
-.view-phone, .shot-phone {
-  position: relative;
-  aspect-ratio: 600 / 1299;
-  padding: 8px;
-  border-radius: 44px;
-  background: #1b2230;
-  border: 1px solid var(--border);
-}
-.view-phone img, .shot-phone img { width: 100%; height: 100%; object-fit: cover; border-radius: 36px; background: #fff; }
-.shot-phone { width: 100%; padding: 6px; border-radius: 34px; }
-.shot-phone::after { top: 6px; border-radius: 0 0 10px 10px; }
-.shot-phone img { border-radius: 28px; }
-
-/* écran verrouillé recréé : l'heure et la notification suivent le curseur */
+/* écran verrouillé avec seulement la notification d'alerte, au style d'iOS ;
+   « dans … » suit le curseur */
 .lock-screen {
-  container-type: inline-size;
-  position: relative;
-  height: 100%;
-  border-radius: 28px;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 52%;                   /* à la hauteur des notifications d’iOS (% de la largeur) */
   background: #3a3440 url("img/fond-verrouille.webp") center / cover;
   color: #fff;
 }
-.lock-screen .demo-status { color: #fff; }
-.lock-screen .demo-battery { width: 7cqw; height: 3.4cqw; border-radius: 1cqw; border-color: rgba(255, 255, 255, 0.55); }
-.lock-screen .demo-battery::before { background: #fff; }
-.lock-screen .demo-battery::after { background: rgba(255, 255, 255, 0.55); }
-.lock-date { margin-top: 20cqw; font-size: 6.4cqw; font-weight: 600; opacity: 0.9; }
-.lock-time {
-  font-size: 26cqw;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  opacity: 0.9;
-  font-variant-numeric: tabular-nums;
-}
 .lock-notif {
-  margin-top: auto;
-  width: 92%;
+  width: 93cqw;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 2.6cqw;
-  padding: 3.2cqw;
-  border-radius: 5cqw;
-  background: rgba(255, 255, 255, 0.24);
-  font-size: 3.7cqw;
-  line-height: 1.3;
+  column-gap: 3cqw;
+  padding: 3.4cqw 3.6cqw;
+  border-radius: 5.2cqw;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+  font-size: 3.3cqw;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
 }
-.lock-notif.is-pop { animation: notif-pop 0.45s var(--ease); }
-@keyframes notif-pop { from { opacity: 0.3; transform: translateY(-8%) scale(0.97); } }
+.lock-notif.is-pop { animation: notif-pop 0.5s var(--ease); }
+@keyframes notif-pop { from { opacity: 0; transform: translateY(12%) scale(0.96); } }
+/* icône de l'app Calendrier : jour en rouge, date en noir */
 .lock-app {
-  width: 9.5cqw;
+  align-self: center;
+  width: 8.8cqw;
   aspect-ratio: 1;
   display: grid;
   place-content: center;
-  border-radius: 2.4cqw;
+  border-radius: 2cqw;
   background: #fff;
   color: #1c1c1e;
-  font-size: 4.6cqw;
+  font-size: 4.3cqw;
   line-height: 1;
   text-align: center;
 }
-.lock-app small { display: block; font-size: 2cqw; color: #ff3b30; font-weight: 600; }
+.lock-app small { display: block; margin-bottom: 0.3cqw; font-size: 1.7cqw; font-weight: 600; color: #ff3b30; text-transform: capitalize; }
 .lock-text b { display: block; font-weight: 600; }
-.lock-in { align-self: start; opacity: 0.75; white-space: nowrap; }
-.lock-widget {
-  align-self: flex-start;
-  margin: 4cqw 0 20cqw 9cqw;
-  padding-left: 2.6cqw;
-  border-left: 0.9cqw solid rgba(255, 255, 255, 0.6);
-  font-size: 4.2cqw;
-  line-height: 1.3;
-}
-.lock-widget b { display: block; font-weight: 600; }
+.lock-in { align-self: start; font-size: 3cqw; color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
 .lock-range { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-3); }
 .lock-range-text { display: flex; justify-content: space-between; gap: var(--s-3); font-size: var(--t-s); color: var(--text-2); }
 .lock-range output { color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -1139,16 +1134,15 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
   .hero-title { font-size: 28px; }
   .about-lead { font-size: var(--t-m); }
   .hero-shots { gap: var(--s-2); }
-  .shot { width: auto; flex: 1 1 0; min-width: 0; padding: var(--s-3); }
+  .shot { width: auto; flex: 1 1 0; min-width: 0; }
+  .shot-text { padding: var(--s-3); }
   .bento { grid-template-columns: 1fr; }
   .apps-list { grid-template-columns: 1fr; }
   /* sur iPhone, la barre de Safari flotte au-dessus du bas de la page */
   .intro { --bar: calc(64px + env(safe-area-inset-bottom)); }
   .views-stage { padding-top: var(--s-5); padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
   .view { padding: var(--s-3) var(--s-4) var(--s-4); }
-  .view-phone { padding: 6px; border-radius: 34px; }
-  .view-phone::after { top: 6px; border-radius: 0 0 10px 10px; }
-  .view-phone img { border-radius: 28px; }
+  .iphone { padding: 5px; }
   .about-faq summary { padding: var(--s-4); }
   .about-faq details p { padding: 0 var(--s-4) var(--s-4); }
 }
