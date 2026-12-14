@@ -744,37 +744,43 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
 @keyframes hint-bob { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(6px); } }
 @media (hover: hover) { .intro-hint:hover { border-color: var(--text-2); } }
 
-/* iPhone 17 (6,3 pouces, 1206 × 2622) : cadre commun à tous les téléphones de la page.
-   L'écran est un conteneur : la Dynamic Island, la barre d'état et le contenu se
-   règlent en cqw (pour cent de la largeur de l'écran), donc à toutes les tailles. */
-.iphone {
+/* iPhone 17 Pro : cadre officiel d'Apple (Product Bezels, Cosmic Orange, portrait),
+   utilisé tel quel, posé au-dessus de l'écran (js/iphone.js).
+   Mesures prises dans le PNG de 1350 × 2760 px :
+   - ouverture de l'écran : x 72 → 1278, y 69 → 2691, soit 1206 × 2622 px
+     → gauche 5,3333 %, haut 2,5 %, largeur 89,3333 %, hauteur 95 % ;
+   - coins de l'ouverture : rayon ≈ 190 px → 15,75 % de la largeur, 7,25 % de la hauteur ;
+   - Dynamic Island (dessinée par le cadre) : x 488 → 861, y 112 → 219,
+     soit dans l'écran 34,5 → 65,4 cqw en largeur et 3,6 → 12,5 cqw en hauteur.
+   L'écran déborde de 1 px sous le cadre (opaque à cet endroit) pour éviter un liseré. */
+iphone-preview {
   position: relative;
-  aspect-ratio: 1206 / 2622;
-  padding: 7px;
-  border-radius: 15% / 6.9%;
-  background: #1b2230;
-  border: 1px solid var(--border);
+  display: block;
+  aspect-ratio: 1350 / 2760;
 }
-.iphone-screen {
-  container-type: inline-size;
-  position: relative;
-  height: 100%;
-  border-radius: 12.6% / 5.8%;
-  overflow: hidden;
-}
-.island {
+.ip-bezel {
   position: absolute;
-  z-index: 3;
-  top: 2.9cqw;
-  left: 50%;
-  width: 31cqw;
-  height: 9.1cqw;
-  border-radius: 999px;
-  background: #000;
-  transform: translateX(-50%);
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
 }
+.ip-screen {
+  container-type: inline-size;
+  position: absolute;
+  left: calc(5.3333% - 1px);
+  top: calc(2.5% - 1px);
+  width: calc(89.3333% + 2px);
+  height: calc(95% + 2px);
+  border-radius: 15.75% / 7.25%;
+  overflow: hidden;
+  background: #000;
+}
+.ip-shot { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* emplacement d'une capture à venir */
-.iphone-screen.is-placeholder {
+.ip-screen.is-placeholder {
   display: grid;
   place-items: center;
   background: linear-gradient(160deg, #1e2533, #12161f);
@@ -784,6 +790,7 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
   flex-direction: column;
   align-items: center;
   gap: 1.5cqw;
+  padding: 0 8cqw;
   font-size: 5cqw;
   font-weight: 600;
   color: var(--text-2);
@@ -795,7 +802,6 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
 .demo-phone {
   flex: none;
   height: var(--phone-h);
-  box-shadow: 0 30px 80px -30px rgba(165, 164, 255, 0.35);
   opacity: clamp(0, calc(var(--t) * 3 - 0.6), 1);
   transform: translateY(calc((1 - var(--t)) * 30svh + var(--t) * var(--head) / 2)) scale(calc(0.72 + var(--t) * 0.28));
   transform-origin: 50% 0;
@@ -806,20 +812,22 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
   display: flex;
   flex-direction: column;
 }
-/* barre d'état : l'heure à gauche de la Dynamic Island, la batterie à droite, à sa hauteur */
+/* barre d'état : l'heure centrée à gauche de la Dynamic Island du cadre, la batterie
+   à droite, à la hauteur de son centre (8 cqw) */
 .demo-status {
   position: absolute;
   inset: 0 0 auto;
-  height: 14.9cqw;                       /* centre = centre de la Dynamic Island */
-  display: flex;
+  height: 16cqw;
+  display: grid;
+  grid-template-columns: 1fr 31cqw 1fr;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 9cqw 0 11cqw;
+  justify-items: center;
   font-size: 4.2cqw;
   font-weight: 600;
   color: #1c1c1e;
 }
 .demo-battery {
+  grid-column: 3;
   position: relative;
   width: 6.8cqw;
   height: 3.2cqw;
@@ -828,7 +836,7 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
 }
 .demo-battery::before { content: ""; position: absolute; inset: 1px 1.4cqw 1px 1px; border-radius: 0.5cqw; background: #1c1c1e; }
 .demo-battery::after { content: ""; position: absolute; top: 30%; right: -1.1cqw; width: 0.6cqw; height: 40%; border-radius: 0 1px 1px 0; background: rgba(28, 28, 30, 0.45); }
-.demo-top { padding: 15cqw 12px 0; border-bottom: 1px solid #e5e5ea; }
+.demo-top { padding: 15.8cqw 12px 0; border-bottom: 1px solid #e5e5ea; }
 .demo-month { display: block; font-size: 17px; font-weight: 600; }
 .demo-month::before { content: "‹ "; color: #1c1c1e; }
 .demo-week { display: grid; grid-template-columns: repeat(7, 1fr); margin: 10px -4px 6px; text-align: center; font-size: 9px; color: #1c1c1e; }
@@ -912,12 +920,11 @@ html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
 /* l'iPhone seul, et son texte dans une bulle à part, en dessous */
 /* largeur réglée sur la hauteur de l'écran : iPhone + bulle de texte tiennent entre les marges */
 .shot {
-  width: clamp(170px, calc((100svh - var(--s-6) * 2 - 230px) * 1206 / 2622), 236px);
+  width: clamp(170px, calc((100svh - var(--s-6) * 2 - 230px) * 1350 / 2760), 250px);
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
 }
-.shot > .iphone { box-shadow: 0 30px 70px -35px rgba(165, 164, 255, 0.35); }
 .shot-text {
   padding: var(--s-4);
   background: var(--surface);
@@ -1061,7 +1068,7 @@ html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
   background: var(--bg);                 /* plaque unie au-dessus du fond animé */
 }
 .view h3 { font-size: var(--t-l); }
-.view-phone { height: min(100%, 640px); box-shadow: 0 30px 80px -30px rgba(165, 164, 255, 0.3); }
+.view-phone { height: min(100%, 660px); }
 /* sans JS (une seule vue) : les vues l'une sous l'autre */
 .views.is-still { height: auto; }
 .views.is-still .snap-point { display: none; }
@@ -1142,7 +1149,6 @@ html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
   .intro { --bar: calc(64px + env(safe-area-inset-bottom)); }
   .views-stage { padding-top: var(--s-5); padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
   .view { padding: var(--s-3) var(--s-4) var(--s-4); }
-  .iphone { padding: 5px; }
   .about-faq summary { padding: var(--s-4); }
   .about-faq details p { padding: 0 var(--s-4) var(--s-4); }
 }
