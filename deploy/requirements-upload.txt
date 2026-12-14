@@ -1,0 +1,2 @@
+# Dépendance de deploy/upload-projet.py seulement (envoi SFTP de la page projet sur OVH).
+paramiko>=3.4
