@@ -1112,7 +1112,11 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
 
 .about-page .site-footer { padding-left: var(--s-4); padding-right: var(--s-4); }
 
-@media (prefers-reduced-motion: reduce) { .intro-hint { animation: none; } }
+/* moins d'animations : le défilement garde tout, seules les animations automatiques s'arrêtent */
+@media (prefers-reduced-motion: reduce) {
+  .intro-hint { animation: none; }
+  .demo-ev { transition: none; }
+}
 
 @media (max-width: 860px) {
   .about-hero { grid-template-columns: 1fr; }

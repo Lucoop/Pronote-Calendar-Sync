@@ -9,14 +9,18 @@
    Le blocage est du scroll snapping en CSS (html.snap, voir styles.css) : le
    navigateur s'arrête sur chaque point, au doigt comme à la molette. On lit
    l'avancement de chaque passage (0 → 1) au défilement.
-   Si le système demande moins d'animations, l'intro est affichée d'un coup et
-   rien ne se bloque. La CSP interdit style="…" : tout passe par setProperty. */
+   Ce qui bouge suit le défilement (rien ne bouge tout seul) : tout reste actif
+   même si le système demande moins d'animations (Windows avec les effets
+   d'animation coupés, iPhone avec « Réduire les animations ») ; seules les
+   petites animations automatiques (arrivée des cours, flèche, notification)
+   sont alors coupées, dans styles.css. La CSP interdit style="…" : tout passe
+   par setProperty. */
 
 PixelReveal.watch(document.querySelectorAll("[data-px]"));
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-if (!still) document.documentElement.classList.add("snap");
+document.documentElement.classList.add("snap");
 
 // avancement d'une section collante : 0 quand elle arrive en haut, 1 quand elle part
 function progress(section) {
@@ -72,13 +76,6 @@ const intro = (() => {
     day.append(ev);
     return ev;
   });
-
-  if (still) {
-    section.classList.add("is-still");
-    section.style.setProperty("--t", "1");
-    events.forEach((ev) => ev.classList.add("is-in"));
-    return null;
-  }
 
   // la flèche amène sur l'iPhone (la vue suivante de l'intro)
   section.querySelector(".intro-hint")?.addEventListener("click", (e) => {
