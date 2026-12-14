@@ -157,3 +157,58 @@ if (steps.length) {
   addEventListener("resize", run);
   run();
 }
+
+/* ---------- Molette : un geste = un arrêt ----------
+   Avec le scroll snapping seul, un petit coup de molette (1 à 3 crans) revient
+   à l'arrêt de départ : il fallait plusieurs gestes pour en sortir. Ici, dès
+   qu'on est sur un arrêt, un geste de molette mène à l'arrêt suivant (ou
+   précédent) ; l'élan du pavé tactile qui suit est absorbé. Dans les blocs de
+   texte plus hauts que l'écran (.flow), la molette défile librement, et le
+   geste qui en sort mène à l'arrêt d'après. Le doigt (iPhone) n'est pas touché. */
+(() => {
+  const root = document.documentElement;
+  let busy = false, quiet = 0, started = 0;
+
+  const top = (el) => el.getBoundingClientRect().top + scrollY;
+  function zones() {
+    const max = root.scrollHeight - innerHeight;
+    const targets = [...document.querySelectorAll(".snap-point")].map(top);
+    const free = [];
+    document.querySelectorAll(".flow").forEach((f) => {
+      const start = top(f) - parseFloat(getComputedStyle(f).scrollMarginTop || 0);
+      const end = Math.min(max, top(f) + f.offsetHeight - innerHeight);
+      targets.push(start);
+      if (end > start + 4) { free.push([start, end]); targets.push(end); }
+    });
+    targets.push(max);
+    return { free, targets: [...new Set(targets.map(Math.round))].filter((t) => t >= 0 && t <= max).sort((a, b) => a - b) };
+  }
+
+  function release() {
+    if (performance.now() - started > 450) busy = false;
+    else quiet = setTimeout(release, 120);
+  }
+
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !root.classList.contains("snap") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    if (busy) {                                   // élan du geste précédent
+      e.preventDefault();
+      clearTimeout(quiet);
+      quiet = setTimeout(release, 160);
+      return;
+    }
+    const dir = Math.sign(e.deltaY);
+    if (!dir) return;
+    const y = scrollY;
+    const { free, targets } = zones();
+    // dans un bloc de texte haut : défilement libre tant qu'on n'en sort pas
+    if (free.some(([s, end]) => dir > 0 ? y >= s - 2 && y < end - 2 : y > s + 2 && y <= end + 2)) return;
+    const next = dir > 0 ? targets.find((t) => t > y + 2) : [...targets].reverse().find((t) => t < y - 2);
+    if (next === undefined) return;
+    e.preventDefault();
+    busy = true;
+    started = performance.now();
+    quiet = setTimeout(release, 160);
+    scrollTo({ top: next, behavior: "smooth" });
+  }, { passive: false });
+})();
