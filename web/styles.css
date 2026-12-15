@@ -854,94 +854,14 @@ iphone-preview {
   transform: translateY(calc((1 - var(--t)) * 30svh + var(--t) * var(--head) / 2)) scale(calc(0.72 + var(--t) * 0.28));
   transform-origin: 50% 0;
 }
-.demo-screen {
-  background: #fff;
-  color: #1c1c1e;
-  display: flex;
-  flex-direction: column;
-}
-/* barre d'état : l'heure centrée à gauche de la Dynamic Island du cadre, la batterie
-   à droite, à la hauteur de son centre (8 cqw) */
-.demo-status {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 16cqw;
-  display: grid;
-  grid-template-columns: 1fr 31cqw 1fr;
-  align-items: center;
-  justify-items: center;
-  font-size: 4.2cqw;
-  font-weight: 600;
-  color: #1c1c1e;
-}
-.demo-battery {
-  grid-column: 3;
-  position: relative;
-  width: 6.8cqw;
-  height: 3.2cqw;
-  border: 1px solid rgba(28, 28, 30, 0.45);
-  border-radius: 1cqw;
-}
-.demo-battery::before { content: ""; position: absolute; inset: 1px 1.4cqw 1px 1px; border-radius: 0.5cqw; background: #1c1c1e; }
-.demo-battery::after { content: ""; position: absolute; top: 30%; right: -1.1cqw; width: 0.6cqw; height: 40%; border-radius: 0 1px 1px 0; background: rgba(28, 28, 30, 0.45); }
-.demo-top { padding: 15.8cqw 12px 0; border-bottom: 1px solid #e5e5ea; }
-.demo-month { display: block; font-size: 17px; font-weight: 600; }
-.demo-month::before { content: "‹ "; color: #1c1c1e; }
-.demo-week { display: grid; grid-template-columns: repeat(7, 1fr); margin: 10px -4px 6px; text-align: center; font-size: 9px; color: #1c1c1e; }
-.demo-week b { display: grid; place-items: center; width: 26px; height: 26px; margin: 3px auto 0; border-radius: 50%; font-size: 14px; font-weight: 500; }
-.demo-week .is-day b { background: #1c1c1e; color: #fff; }
-.demo-week .is-off { color: #8e8e93; }
-.demo-dates {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-left: 28px;
-  padding: 6px 0 8px;
-  border-top: 1px solid #e5e5ea;
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
-}
-.demo-day { position: relative; flex: 1; margin: 12px 8px 18px 40px; }
-.demo-day::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid #ececf0; }
-.demo-hour { position: absolute; left: 0; right: 0; border-top: 1px solid #ececf0; }
-.demo-hour::before {
-  content: attr(data-h);
-  position: absolute;
-  right: calc(100% + 6px);
-  top: -7px;
-  font-size: 9px;
-  color: #8e8e93;
-  white-space: nowrap;
-}
-.demo-ev {
+/* les cours arrivent un par un quand l'iPhone se bloque (ios-calendar.js dessine l'app) */
+.demo-phone .ic-ev {
   --d: 0ms;
-  position: absolute;
-  z-index: 1;
-  width: calc(50% - 3px);
-  margin-left: 2px;
-  padding: 3px 4px 3px 8px;
-  border-radius: 5px;
-  text-align: left;
-  background: #d4ebfb;
-  color: #0b5a8f;
-  overflow: hidden;
-  font-size: 9px;
-  line-height: 1.2;
   opacity: 0;
   transform: translateY(8px) scale(0.96);
   transition: opacity 0.35s var(--ease), transform 0.45s var(--ease);
 }
-.demo-ev.is-in { opacity: 1; transform: none; transition-delay: var(--d); }
-.demo-ev::before {
-  content: "";
-  position: absolute;
-  left: 3px; top: 3px; bottom: 3px;
-  width: 2.5px;
-  border-radius: 2px;
-  background: #0a84ff;
-}
-.demo-ev b { display: block; font-weight: 600; }
-.demo-ev span { opacity: 0.8; }
+.demo-phone .ic-ev.is-in { opacity: 1; transform: none; transition-delay: var(--d); }
 
 /* sans animation : tout est déjà en place, la page défile normalement */
 section.intro.is-still { height: auto; margin-top: 0; }
@@ -989,44 +909,16 @@ html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
   align-items: center;
   justify-content: flex-end;
   padding-bottom: 52%;                   /* à la hauteur des notifications d’iOS (% de la largeur) */
-  background: #3a3440 url("img/fond-verrouille.webp") center / cover;
+  /* fond bleu nuit avec des reflets : le verre de la notification a de quoi flouter et réfracter */
+  background:
+    radial-gradient(70% 38% at 88% 58%, rgba(132, 140, 196, 0.55), transparent 70%),
+    radial-gradient(60% 30% at 8% 74%, rgba(96, 104, 160, 0.5), transparent 70%),
+    linear-gradient(115deg, transparent 38%, rgba(170, 178, 230, 0.22) 46%, transparent 54%),
+    linear-gradient(170deg, #2a2f45, #0e1019 55%, #1b1f30);
   color: #fff;
 }
-.lock-notif {
-  width: 93cqw;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 3cqw;
-  padding: 3.4cqw 3.6cqw;
-  border-radius: 5.2cqw;
-  background: rgba(255, 255, 255, 0.2);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  backdrop-filter: blur(14px) saturate(1.5);
-  font-size: 3.3cqw;
-  line-height: 1.32;
-  letter-spacing: -0.01em;
-}
-.lock-notif.is-pop { animation: notif-pop 0.5s var(--ease); }
-@keyframes notif-pop { from { opacity: 0; transform: translateY(12%) scale(0.96); } }
-/* icône de l'app Calendrier : jour en rouge, date en noir */
-.lock-app {
-  align-self: center;
-  width: 8.8cqw;
-  aspect-ratio: 1;
-  display: grid;
-  place-content: center;
-  border-radius: 2cqw;
-  background: #fff;
-  color: #1c1c1e;
-  font-size: 4.3cqw;
-  line-height: 1;
-  text-align: center;
-}
-.lock-app small { display: block; margin-bottom: 0.3cqw; font-size: 1.7cqw; font-weight: 600; color: #ff3b30; text-transform: capitalize; }
-.lock-text b { display: block; font-weight: 600; }
-.lock-in { align-self: start; font-size: 3cqw; color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
+/* la notification (Liquid Glass) : ios-notification.js et ios.css */
+.lock-screen ios-notification { flex: none; }
 .lock-range { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-3); }
 .lock-range-text { display: flex; justify-content: space-between; gap: var(--s-3); font-size: var(--t-s); color: var(--text-2); }
 .lock-range output { color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -1165,7 +1057,7 @@ html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
 /* moins d'animations : le défilement garde tout, seules les animations automatiques s'arrêtent */
 @media (prefers-reduced-motion: reduce) {
   .intro-hint { animation: none; }
-  .demo-ev { transition: none; }
+  .demo-phone .ic-ev { transition: none; }
 }
 
 @media (max-width: 860px) {

@@ -3,7 +3,8 @@
 
    - l'intro : au chargement, seule la phrase est visible. Un geste de défilement
      et l'iPhone grandit (« scroll to expand ») ; la vue se bloque, et les cours
-     du lundi 14 et du mardi 15 décembre arrivent un par un ;
+     du lundi 14 et du mardi 15 décembre arrivent un par un dans l'app Calendrier
+     (<ios-calendar>, ios-calendar.js) ;
    - les vues : un geste = une vue, qui glisse de gauche à droite et se bloque.
 
    Le blocage est du scroll snapping en CSS (html.snap, voir styles.css) : le
@@ -18,7 +19,6 @@
 
 PixelReveal.watch(document.querySelectorAll("[data-px]"));
 
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 document.documentElement.classList.add("snap");
 
@@ -28,54 +28,19 @@ function progress(section) {
   return clamp01(-r.top / Math.max(1, r.height - innerHeight));
 }
 
-const min = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-
 /* ---------- Intro : l'iPhone se remplit ---------- */
 const intro = (() => {
   const section = document.getElementById("intro");
-  const day = document.getElementById("demo-day");
-  if (!section || !day) return null;
+  const cal = section?.querySelector("ios-calendar");
+  if (!section || !cal) return null;
 
-  // lundi 14 (colonne 0) et mardi 15 (colonne 1), tels qu'ils sont arrivés dans le calendrier
-  const FROM = 10 * 60, TO = 18 * 60;
-  const LESSONS = [
-    [0, "10:05", "11:00", "Sciences vie & terre"],
-    [0, "11:05", "12:00", "Physique-chimie"],
-    [0, "14:30", "15:55", "Numérique sc. inform.", "G38"],
-    [0, "17:05", "18:00", "Accomp. choix orient."],
-    [1, "10:05", "12:00", "Philosophie", "H06"],
-    [1, "14:00", "15:55", "Mathématiques", "K98"],
-    [1, "16:05", "17:00", "Histoire-géographie", "G48"],
-    [1, "17:05", "18:00", "Ens. moral & civique", "G48"],
-  ];
-  const pct = (m) => `${((m - FROM) / (TO - FROM)) * 100}%`;
-  const hour = (t) => t.replace(":", " h ").replace(/ h 00$/, " h");
-
-  for (let h = FROM; h <= TO; h += 60) {
-    const line = document.createElement("div");
-    line.className = "demo-hour";
-    line.style.setProperty("top", pct(h));
-    line.dataset.h = h === 12 * 60 ? "Midi" : `${h / 60} h`;
-    day.append(line);
-  }
-  // ordre d'arrivée : de la première heure à la dernière, lundi puis mardi
-  const order = [...LESSONS].sort((a, b) => min(a[1]) - min(b[1]) || a[0] - b[0]);
-  const events = LESSONS.map((lesson) => {
-    const [col, a, b, subject, room] = lesson;
-    const ev = document.createElement("div");
-    ev.className = "demo-ev";
-    ev.style.setProperty("left", col ? "50%" : "0%");
-    ev.style.setProperty("top", pct(min(a)));
-    ev.style.setProperty("height", `calc(${pct(min(b) - min(a) + FROM)} - 2px)`);
-    ev.style.setProperty("--d", `${order.indexOf(lesson) * 110}ms`);
-    const t = document.createElement("b");
-    t.textContent = room ? `${subject} · ${room}` : subject;
-    const s = document.createElement("span");
-    s.textContent = `${hour(a)} – ${hour(b)}`;
-    ev.append(t, s);
-    day.append(ev);
-    return ev;
-  });
+  // cours du lundi 14 et du mardi 15 (dessinés par ios-calendar.js, données dans
+  // ios-data.js), qui arrivent de la première heure à la dernière, lundi puis mardi
+  const top = (ev) => parseFloat(ev.style.getPropertyValue("--y"));
+  const events = [...cal.querySelectorAll(".ic-col")]
+    .flatMap((col, c) => [...col.querySelectorAll(".ic-ev")].map((ev) => ({ ev, c })))
+    .sort((a, b) => top(a.ev) - top(b.ev) || a.c - b.c)
+    .map(({ ev }, i) => { ev.style.setProperty("--d", `${i * 110}ms`); return ev; });
 
   // la flèche amène sur l'iPhone (la vue suivante de l'intro)
   section.querySelector(".intro-hint")?.addEventListener("click", (e) => {
@@ -128,8 +93,7 @@ const views = (() => {
   const range = document.getElementById("lock-alarm");
   if (!range) return;
   const out = document.getElementById("lock-out");
-  const notif = document.getElementById("lock-notif");
-  const inText = document.getElementById("lock-in");
+  const notif = document.getElementById("lock-notif");      // <ios-notification>
 
   const span = (m) => {
     const h = Math.floor(m / 60), r = m % 60;
@@ -138,12 +102,8 @@ const views = (() => {
   const render = (pop) => {
     const m = Number(range.value);
     out.textContent = `${span(m)} avant`;
-    inText.textContent = `dans ${span(m)}`;
-    if (pop && !still) {
-      notif.classList.remove("is-pop");
-      void notif.offsetWidth;            // relance l'animation
-      notif.classList.add("is-pop");
-    }
+    notif.setAttribute("in", `dans ${span(m)}`);
+    if (pop) notif.arrive();           // rien si le système demande moins d'animations
   };
   range.addEventListener("input", () => render(true));
   render(false);
