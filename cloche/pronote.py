@@ -295,6 +295,17 @@ class _TraceRequests:
         requests.Session.request = self.original
 
 
+def needs_2fa_check(client) -> bool:
+    """Mode de sécurité du compte (PageInfosPerso) : 1 = sans double
+    authentification. Au moindre doute, on vérifie comme pronotepy."""
+    try:
+        data = client.post("PageInfosPerso", onglet=49)["dataSec"]["data"]
+        mode = int((data.get("securisation") or {}).get("mode", 0))
+    except Exception:
+        return True
+    return mode != 1
+
+
 class PronoteProvider:
     demo = False
 
@@ -311,8 +322,14 @@ class PronoteProvider:
         host = check_qr(qr, pin, self.allowed)
         account_pin = check_account_pin(account_pin)
         try:
-            client = pronotepy.Client.qrcode_login(qr, pin, str(uuid.uuid4()),
-                                                   account_pin=account_pin, device_name=DEVICE_NAME)
+            # skip_2fa : pronotepy rouvrirait une 2e session (token_login) pour tout
+            # compte dont il lit le mode de sécurité, même sans double authentification.
+            # On ne le fait que si la double authentification est active (mode > 1).
+            client = pronotepy.Client.qrcode_login(qr, pin, str(uuid.uuid4()), account_pin=account_pin,
+                                                   device_name=DEVICE_NAME, skip_2fa=True)
+            if needs_2fa_check(client):
+                client = pronotepy.Client.token_login(**client.export_credentials(), account_pin=account_pin,
+                                                      device_name=DEVICE_NAME)
         except QRCodeDecryptError:
             raise LoginError("Code PIN incorrect.")
         except MFAError as e:
@@ -354,13 +371,17 @@ class PronoteProvider:
                 return {"url": url, "ents": [k for k, _ in ENTS if k and ent_host(k) == where]}
         return {"url": url, "ents": []}
 
-    def ent_login(self, url, ent_id, username, password, account_pin=None) -> Account:
-        """ent_id None : l'ENT est trouvé depuis l'adresse Pronote. Si plusieurs ENT
+    def ent_login(self, url, ent_id, username, password, account_pin=None, hint=None) -> Account:
+        """hint : ENT trouvés par la page (vérifiés contre la liste). ent_id None : l'ENT est trouvé depuis l'adresse Pronote. Si plusieurs ENT
         partagent le même serveur de connexion (ÉduConnect ou compte ENT), ils sont
         essayés l'un après l'autre."""
         check_user_password(username, password)
         account_pin = check_account_pin(account_pin)
-        if ent_id is None:
+        hinted = [e for e in (hint or []) if isinstance(e, str) and e in ENT_IDS and e][:3]
+        if ent_id is None and hinted:
+            # ENT déjà trouvé par la page pendant la saisie de l'adresse : pas de 2e détection
+            url, candidates = normalize_pronote_url(url, self.allowed), hinted
+        elif ent_id is None:
             found = self.detect_ent(url)
             url, candidates = found["url"], found["ents"]
             if not candidates:
@@ -470,7 +491,7 @@ class DemoProvider:
             return {"url": url.strip(), "ents": []}
         return {"url": url.strip(), "ents": ["" if "sans-ent" in url else "monbureaunumerique"]}
 
-    def ent_login(self, url, ent_id, username, password, account_pin=None) -> Account:
+    def ent_login(self, url, ent_id, username, password, account_pin=None, hint=None) -> Account:
         """Mode démo : n'importe quel identifiant, mot de passe « demo ».
         L'identifiant « mfa » simule la double authentification (code 1234).
         Une adresse contenant « inconnu » simule un ENT non reconnu."""

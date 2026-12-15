@@ -674,6 +674,8 @@ function bindEntLogin() {
   let sending = false;
   let detectTimer = 0;
   let detectSeq = 0;
+  let detectedFor = "";    // adresse pour laquelle la page a trouvé l'ENT
+  let detectedEnts = [];
 
   function update() {
     const mfaOk = mfaStep.hidden || /^[0-9A-Za-z]{4,16}$/.test(accountPin.value.trim());
@@ -712,6 +714,8 @@ function bindEntLogin() {
       const res = await detectEnt(value);
       if (seq !== detectSeq) return;
       const found = res.ents || [];
+      detectedFor = value;
+      detectedEnts = found.filter(Boolean);
       detected.className = "qr-state";
       showFallback(!found.length);
       if (found.length && found[0] === "") {
@@ -768,6 +772,7 @@ function bindEntLogin() {
     try {
       const payload = { method: "ent", url: url.value.trim(), username: user.value.trim(), password: pass.value };
       if (!fallback.hidden) payload.ent = choice.value;
+      else if (detectedFor === url.value.trim() && detectedEnts.length) payload.hint = detectedEnts;
       if (!mfaStep.hidden) payload.accountPin = accountPin.value.trim();
       currentUser = await login(payload);
       pass.value = "";

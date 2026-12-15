@@ -295,6 +295,31 @@ class Ent(unittest.TestCase):
                 self.assertTrue(callable(ent_function(ent_id)), ent_id)
                 self.assertTrue(ent_host(ent_id), ent_id)
 
+    def test_2fa_recheck_only_when_enabled(self):
+        from cloche.pronote import needs_2fa_check
+
+        class C:
+            def __init__(self, data):
+                self.data = data
+
+            def post(self, *a, **k):
+                if isinstance(self.data, Exception):
+                    raise self.data
+                return {"dataSec": {"data": self.data}}
+        self.assertFalse(needs_2fa_check(C({"securisation": {"mode": 1, "modesPossibles": {"V": "[1]"}}})))
+        self.assertTrue(needs_2fa_check(C({"securisation": {"mode": 3}})))
+        self.assertTrue(needs_2fa_check(C({})))
+        self.assertTrue(needs_2fa_check(C(OSError())))
+
+    def test_hint_skips_detection(self):
+        provider = PronoteProvider()
+        with patch("socket.getaddrinfo", return_value=self.PUBLIC), \
+                patch.object(provider, "detect_ent") as detect, \
+                patch.object(provider, "_ent_login", side_effect=lambda url, e, *r: e):
+            self.assertEqual(provider.ent_login("https://0123456a.index-education.net/pronote/", None, "a", "b",
+                                                hint=["inconnu", "lyceeconnecte_edu"]), "lyceeconnecte_edu")
+            detect.assert_not_called()
+
     def test_pronote_url_normalized(self):
         with patch("socket.getaddrinfo", return_value=self.PUBLIC):
             for url in ("0123456a.index-education.net/pronote/", "https://0123456a.index-education.net/pronote",

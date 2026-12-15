@@ -114,8 +114,11 @@ class App:
         if data.get("method") == "ent":
             # Le mot de passe sert seulement à cette connexion : jamais stocké ni journalisé.
             ent = data.get("ent") if "ent" in data else None   # absent : trouvé depuis l'adresse
+            hint = data.get("hint") if isinstance(data.get("hint"), list) else None
+            started = time.monotonic()
             account = self.provider.ent_login(data.get("url"), ent, data.get("username"),
-                                              data.get("password"), account_pin)
+                                              data.get("password"), account_pin, hint)
+            log.info("Connexion ENT en %.1f s", time.monotonic() - started)
         else:
             account = self.qr_login(data, account_pin)
         return self.save_account(account)
