@@ -104,16 +104,16 @@
               <h3>Tes données restent à toi</h3>
             </div>
             <ul class="about-list">
-              <li><strong>Aucun mot de passe enregistré.</strong> Cloche garde seulement le jeton de reconnexion que donne Pronote, chiffré (AES-256).</li>
+              <li><strong>Aucun mot de passe enregistré.</strong> Ton mot de passe de l'ENT sert une seule fois, à la connexion. Cloche garde seulement le jeton de reconnexion que donne Pronote, chiffré (AES-256).</li>
               <li><strong>Un lien privé.</strong> Ton lien de calendrier est long et impossible à deviner. S'il a fuité, change-le depuis ton profil : l'ancien cesse aussitôt de marcher.</li>
               <li><strong>Rien de plus que nécessaire.</strong> Ton nom, ton établissement et ton emploi du temps du mois en cours. Pas de notes, pas de messages, pas de publicité.</li>
               <li><strong>Effacé partout.</strong> Après la suppression de ton compte, tes données disparaissent aussi des sauvegardes chiffrées au bout de 30 jours au plus.</li>
             </ul>
           </div>
           <div class="card bento-tile" data-px>
-            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>
-            <h3>Sans mot de passe</h3>
-            <p class="muted">Un QR code Pronote et un code à 4 chiffres. Ton mot de passe ne passe jamais par Cloche.</p>
+            <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l2 2M14 9l2 2"/></svg>
+            <h3>Mot de passe jamais gardé</h3>
+            <p class="muted">Connecte-toi avec ton ENT ou avec un QR code Pronote. Ton mot de passe sert une seule fois, puis il est oublié.</p>
           </div>
           <div class="card bento-tile" data-px>
             <svg class="bento-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
@@ -186,20 +186,21 @@
         <li class="card" data-px>
           <span class="about-step-n" aria-hidden="true">1</span>
           <div>
-            <h3>Récupère ton QR code Pronote</h3>
+            <h3>Choisis comment te connecter</h3>
             <p class="muted">
-              Sur un ordinateur, ouvre Pronote, clique sur l'icône QR code et choisis
-              un code à 4 chiffres. Prends le QR code en photo ou fais une capture.
+              Avec ton ENT (ÉduConnect ou l'ENT de ta région) : copie l'adresse de ta page Pronote.
+              Ou avec un QR code : sur un ordinateur, ouvre Pronote, clique sur l'icône QR code,
+              choisis un code à 4 chiffres et prends le QR code en photo.
             </p>
           </div>
         </li>
         <li class="card" data-px>
           <span class="about-step-n" aria-hidden="true">2</span>
           <div>
-            <h3>Donne-le à Cloche</h3>
+            <h3>Connecte-toi sur Cloche</h3>
             <p class="muted">
-              Sur cloche.todomika.fr, choisis ta photo du QR code et tape le même code à 4 chiffres.
-              Pas de mot de passe.
+              Sur cloche.todomika.fr, colle l'adresse et tape ton identifiant et ton mot de passe de l'ENT,
+              ou donne la photo du QR code et le même code à 4 chiffres. Ton mot de passe n'est pas enregistré.
             </p>
           </div>
         </li>
@@ -230,7 +231,7 @@
           <summary>On me demande de me reconnecter</summary>
           <p class="muted">
             Pronote invalide parfois les connexions. Cloche te le signale sur l'accueil :
-            refais simplement la connexion avec un nouveau QR code. Ton lien de
+            refais simplement la connexion, avec ton ENT ou un nouveau QR code. Ton lien de
             calendrier ne change pas.
           </p>
         </details>
