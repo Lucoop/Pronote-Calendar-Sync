@@ -531,7 +531,7 @@ body.logged-out .rail { display: none; }
   text-decoration: underline;
 }
 
-input[type="text"], textarea {
+input[type="text"], input[type="url"], input[type="password"], textarea {
   font: inherit;
   font-size: var(--t-m);
   color: var(--text);
@@ -594,7 +594,40 @@ textarea { resize: vertical; font-family: ui-monospace, monospace; font-size: va
   border-radius: 50%;
 }
 .step-title { display: block; font-weight: 500; margin-bottom: 2px; }
-#account-pin { max-width: 200px; margin-top: var(--s-3); }
+.account-pin { max-width: 200px; margin-top: var(--s-3); }
+
+/* Choix de la façon de se connecter */
+.method-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  max-width: 360px;
+  margin: 0 auto var(--s-4);
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.method-btn {
+  font: inherit;
+  font-size: var(--t-m);
+  color: var(--text-2);
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: var(--s-2) var(--s-3);
+  cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.method-btn[aria-pressed="true"] { color: var(--text); background: var(--surface-hover); }
+
+/* Connexion par l'ENT */
+.login input[type="url"], .login .ent-choice { margin-top: var(--s-3); }
+.login .ent-choice { display: block; width: 100%; max-width: none; padding: var(--s-2) var(--s-3); }
+.cred-fields { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
+.login input[type="url"], .cred-fields input { padding: var(--s-2) var(--s-3); }
+.qr-state.muted { color: var(--text-2); }
+.qr-state.is-error { color: var(--error); }
 
 .qr-actions {
   display: grid;
@@ -692,7 +725,7 @@ html.snap .about-page .site-footer { scroll-snap-align: end; }
    --t (0 → 1) et --title-h (hauteur de la phrase) sont posés par js/projet.js.
    À la fin, la phrase et le téléphone sont centrés ensemble ; --bar garde le bas de
    l'écran libre pour la barre de Safari sur iPhone. */
-.intro { --t: 0; --bar: 0px; position: relative; height: 200svh; margin-top: calc(var(--s-7) * -1); }
+section.intro { --t: 0; --bar: 0px; position: relative; height: 200svh; margin-top: calc(var(--s-7) * -1); }
 .intro-stage {
   --title-h: 160px;
   --gap: var(--s-5);
@@ -896,11 +929,11 @@ iphone-preview {
 .demo-ev span { opacity: 0.8; }
 
 /* sans animation : tout est déjà en place, la page défile normalement */
-.intro.is-still { height: auto; margin-top: 0; }
-.intro.is-still .snap-point, .intro.is-still .intro-hint { display: none; }
-.intro.is-still .intro-stage { position: static; height: auto; gap: var(--gap); padding: var(--s-6) 0; }
-.intro.is-still .intro-title { position: static; transform: none; }
-.intro.is-still .demo-phone { --phone-h: min(70svh, 580px); transform: none; opacity: 1; }
+section.intro.is-still { height: auto; margin-top: 0; }
+section.intro.is-still .snap-point, .intro.is-still .intro-hint { display: none; }
+section.intro.is-still .intro-stage { position: static; height: auto; gap: var(--gap); padding: var(--s-6) 0; }
+section.intro.is-still .intro-title { position: static; transform: none; }
+section.intro.is-still .demo-phone { --phone-h: min(70svh, 580px); transform: none; opacity: 1; }
 
 /* Pourquoi Cloche : le but du projet à gauche, les captures à droite */
 .about-hero {
@@ -1136,7 +1169,7 @@ html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
 }
 @media (max-width: 640px) {
   .about { --about-gap: var(--s-7); padding: var(--s-6) var(--s-4); }
-  .intro { margin-top: calc(var(--s-6) * -1); }
+  section.intro { margin-top: calc(var(--s-6) * -1); }
   .intro-stage { --gap: var(--s-4); }
   .hero-title { font-size: 28px; }
   .about-lead { font-size: var(--t-m); }
@@ -1146,7 +1179,7 @@ html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
   .bento { grid-template-columns: 1fr; }
   .apps-list { grid-template-columns: 1fr; }
   /* sur iPhone, la barre de Safari flotte au-dessus du bas de la page */
-  .intro { --bar: calc(64px + env(safe-area-inset-bottom)); }
+  section.intro { --bar: calc(64px + env(safe-area-inset-bottom)); }
   .views-stage { padding-top: var(--s-5); padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
   .view { padding: var(--s-3) var(--s-4) var(--s-4); }
   .about-faq summary { padding: var(--s-4); }
@@ -1220,7 +1253,7 @@ body { overflow-x: clip; }
 /* ---------- Toucher (iPhone) ---------- */
 /* Commandes : réponse immédiate, pas de sélection de texte à l'appui long. */
 a, button, summary, label, select, .file-pick { touch-action: manipulation; }
-.btn, .link-btn, .rail-btn, summary, .file-pick {
+.btn, .link-btn, .rail-btn, summary, .file-pick, .method-btn {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -1240,7 +1273,7 @@ a, button, summary, label, select, .file-pick { touch-action: manipulation; }
 
 /* Safari zoome sur un champ en dessous de 16px : on les met à 16px au doigt. */
 @media (pointer: coarse) {
-  input[type="text"], input[type="password"], textarea, select { font-size: 16px; }
+  input[type="text"], input[type="url"], input[type="password"], textarea, select { font-size: 16px; }
 }
 
 /* Survol : seulement avec une souris, sinon il reste collé après un toucher. */

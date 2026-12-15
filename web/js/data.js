@@ -95,6 +95,11 @@ async function login(payload) {
   return api("/api/login", payload);
 }
 
+/** Adresse Pronote normalisée + ENT probable(s) du lycée ("" = pas d'ENT). */
+async function detectEnt(url) {
+  return api("/api/ent/detect", { url });
+}
+
 async function logout() {
   return api("/api/logout", {});
 }

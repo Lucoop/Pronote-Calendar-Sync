@@ -7,7 +7,9 @@ Routes :
   GET  /api/me                 compte connecté (null sinon)
   GET  /api/logs               historique (30 jours)
   GET  /api/lessons            cours enregistrés (aperçu du calendrier)
-  POST /api/login              {pin, qrText | image (data URL)} -> cookie de session
+  POST /api/login              {pin, qrText | image (data URL)} ou
+                               {method: "ent", url, ent, username, password} -> cookie de session
+  POST /api/ent/detect         {url} -> adresse Pronote normalisée + ENT probable(s)
   POST /api/logout
   POST /api/ical/rotate        nouveau lien iCal (l'ancien cesse de marcher)
   POST /api/prefs              réglages d'affichage du calendrier (seuls ceux envoyés changent)
@@ -30,7 +32,7 @@ from urllib.parse import urlparse
 
 from . import __version__
 from .ical import clean_prefs, ical, merge_prefs
-from .pronote import LoginError, NeedsAccountPin, decode_qr_image, parse_qr_text
+from .pronote import LoginError, NeedsAccountPin, decode_qr_image, ent_list, parse_qr_text
 from .secrets_box import new_token, token_hash
 
 log = logging.getLogger("cloche.http")
@@ -82,6 +84,7 @@ class App:
         self.secure = self.public_url.startswith("https://")
         self.trust_proxy = trust_proxy
         self.limiter = RateLimiter()
+        self.detect_limiter = RateLimiter(per_ip=20, total=120)
 
     # ---------- Comptes ----------
 
@@ -107,6 +110,16 @@ class App:
         return [{k: e.get(k, "") for k in keys} for e in (state["events"] if state else [])]
 
     def login(self, data):
+        account_pin = data.get("accountPin") or None
+        if data.get("method") == "ent":
+            # Le mot de passe sert seulement à cette connexion : jamais stocké ni journalisé.
+            account = self.provider.ent_login(data.get("url"), data.get("ent"), data.get("username"),
+                                              data.get("password"), account_pin)
+        else:
+            account = self.qr_login(data, account_pin)
+        return self.save_account(account)
+
+    def qr_login(self, data, account_pin):
         pin = data.get("pin")
         if isinstance(data.get("image"), str):
             m = re.fullmatch(r"data:image/[a-z+.-]+;base64,([A-Za-z0-9+/=\s]+)", data["image"])
@@ -117,9 +130,9 @@ class App:
             qr = parse_qr_text(data["qrText"].strip())
         else:
             raise LoginError("Ajoute le QR code Pronote.")
-        account_pin = data.get("accountPin") or None
-        account = self.provider.login(qr, pin, account_pin)
+        return self.provider.login(qr, pin, account_pin)
 
+    def save_account(self, account):
         ical_token = new_token()
         # Le jeton iCal est chiffré avec l'id du compte : on le chiffre après création.
         user_id, created = self.db.upsert_user(account.identity, account.name, account.school,
@@ -246,7 +259,7 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                 if m:
                     return self.calendar(m.group(1))
                 if path == "/api/info":
-                    return self.json(200, {"demo": app.provider.demo, "version": __version__})
+                    return self.json(200, {"demo": app.provider.demo, "version": __version__, "ents": ent_list()})
                 if path == "/api/me":  # null si personne n'est connecté (pas d'erreur 401)
                     try:
                         user = self.current_user()
@@ -269,6 +282,13 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                 data = self.read_json()
                 if path == "/api/login":
                     return self.login(data)
+                if path == "/api/ent/detect":
+                    if not app.detect_limiter.allow(self.client_ip()):
+                        raise HttpError(429, "Trop de tentatives. Réessaie dans quelques minutes.")
+                    try:
+                        return self.json(200, app.provider.detect_ent(data.get("url")))
+                    except LoginError as e:
+                        raise HttpError(400, str(e))
                 if path == "/api/logout":
                     token = self.session_token()
                     if token:
