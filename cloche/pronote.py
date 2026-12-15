@@ -27,6 +27,14 @@ class NeedsAccountPin(LoginError):
     """Le compte Pronote a la double authentification : il faut son code personnel."""
 
 
+class NeedsEnt(LoginError):
+    """L'ENT du lycée n'a pas été reconnu : l'élève doit le choisir dans la liste."""
+
+
+class WrongPassword(LoginError):
+    """Identifiant ou mot de passe refusé (on peut essayer l'ENT suivant)."""
+
+
 ACCOUNT_PIN_RE = re.compile(r"[0-9A-Za-z]{4,16}")
 DEVICE_NAME = "Cloche"
 
@@ -313,24 +321,41 @@ class PronoteProvider:
         return {"url": url, "ents": []}
 
     def ent_login(self, url, ent_id, username, password, account_pin=None) -> Account:
+        """ent_id None : l'ENT est trouvé depuis l'adresse Pronote. Si plusieurs ENT
+        partagent le même serveur de connexion (ÉduConnect ou compte ENT), ils sont
+        essayés l'un après l'autre."""
+        check_user_password(username, password)
+        account_pin = check_account_pin(account_pin)
+        if ent_id is None:
+            found = self.detect_ent(url)
+            url, candidates = found["url"], found["ents"]
+            if not candidates:
+                raise NeedsEnt("ENT non reconnu : choisis-le dans la liste.")
+        else:
+            url, candidates = normalize_pronote_url(url, self.allowed), [check_ent(ent_id)]
+        for i, candidate in enumerate(candidates):
+            try:
+                return self._ent_login(url, candidate, username, password, account_pin)
+            except WrongPassword:
+                if i == len(candidates) - 1:
+                    raise
+
+    def _ent_login(self, url, ent_id, username, password, account_pin) -> Account:
         import pronotepy
         from pronotepy.exceptions import CryptoError, ENTLoginError, MFAError
 
-        url = normalize_pronote_url(url, self.allowed)
         ent = ent_function(ent_id)
-        check_user_password(username, password)
-        account_pin = check_account_pin(account_pin)
         try:
             client = pronotepy.Client(url, username, password, ent=ent,
                                       account_pin=account_pin, device_name=DEVICE_NAME)
         except MFAError as e:
             raise ent_login_error(e)
         except (ENTLoginError, CryptoError):
-            raise LoginError("Identifiant ou mot de passe incorrect.")
+            raise WrongPassword("Identifiant ou mot de passe incorrect.")
         except Exception:
-            raise LoginError("Connexion impossible : vérifie l'adresse Pronote et ton ENT.")
+            raise LoginError("Connexion impossible : vérifie l'adresse de ta page Pronote.")
         if not client.logged_in:
-            raise LoginError("Identifiant ou mot de passe incorrect.")
+            raise WrongPassword("Identifiant ou mot de passe incorrect.")
         pin = f"{secrets.randbelow(10000):04d}"
         try:
             qr = client.request_qr_code_data(pin)
@@ -401,13 +426,20 @@ class DemoProvider:
     def detect_ent(self, url) -> dict:
         if not isinstance(url, str) or not url.strip():
             raise LoginError("Colle l'adresse de ta page Pronote.")
+        if "inconnu" in url:
+            return {"url": url.strip(), "ents": []}
         return {"url": url.strip(), "ents": ["" if "sans-ent" in url else "monbureaunumerique"]}
 
     def ent_login(self, url, ent_id, username, password, account_pin=None) -> Account:
         """Mode démo : n'importe quel identifiant, mot de passe « demo ».
-        L'identifiant « mfa » simule la double authentification (code 1234)."""
-        check_ent(ent_id)
+        L'identifiant « mfa » simule la double authentification (code 1234).
+        Une adresse contenant « inconnu » simule un ENT non reconnu."""
         check_user_password(username, password)
+        if ent_id is None:
+            if "inconnu" in str(url):
+                raise NeedsEnt("ENT non reconnu : choisis-le dans la liste.")
+        else:
+            check_ent(ent_id)
         if password != "demo":
             raise LoginError("Identifiant ou mot de passe incorrect. (Mode démo : le mot de passe est demo.)")
         if username.strip() == "mfa":

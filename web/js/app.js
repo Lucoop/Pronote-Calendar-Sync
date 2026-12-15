@@ -522,7 +522,7 @@ async function renderLogin() {
     ? `<p class="note">Mode démo : ouvre « Je n'ai pas d'image », écris <code>{}</code>, puis le code <code>0000</code>.</p>`
     : "";
   const demoEnt = serverInfo.demo
-    ? `<p class="note">Mode démo : n'importe quelle adresse et n'importe quel identifiant, mot de passe <code>demo</code> (identifiant <code>mfa</code> : code personnel <code>1234</code>).</p>`
+    ? `<p class="note">Mode démo : n'importe quelle adresse (avec « inconnu » : ENT non reconnu) et n'importe quel identifiant, mot de passe <code>demo</code> (identifiant <code>mfa</code> : code personnel <code>1234</code>).</p>`
     : "";
   const ents = (serverInfo.ents || [])
     .map((e) => `<option value="${esc(e.id)}">${esc(e.label)}</option>`).join("");
@@ -554,9 +554,9 @@ async function renderLogin() {
           <input type="url" id="ent-url" inputmode="url" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://…index-education.net/pronote/" />
           <p class="qr-state" id="ent-detect" aria-live="polite"></p>
         </li>
-        <li>
+        <li class="ent-fallback" hidden>
           <label class="step-title" for="ent-choice">Choisis ton ENT</label>
-          <p class="muted">Celui sur lequel tu te connectes avant d'arriver sur Pronote.</p>
+          <p class="muted">Cloche n'a pas reconnu ton ENT : choisis celui sur lequel tu te connectes avant d'arriver sur Pronote.</p>
           <select id="ent-choice" class="ent-choice">
             <option value="?" disabled selected>Choisir…</option>
             ${ents}
@@ -659,6 +659,7 @@ function bindEntLogin() {
   const url = document.getElementById("ent-url");
   const detected = document.getElementById("ent-detect");
   const choice = document.getElementById("ent-choice");
+  const fallback = form.querySelector(".ent-fallback");
   const user = document.getElementById("ent-user");
   const pass = document.getElementById("ent-pass");
   const mfaStep = form.querySelector(".mfa-step");
@@ -673,7 +674,7 @@ function bindEntLogin() {
 
   function update() {
     const mfaOk = mfaStep.hidden || /^[0-9A-Za-z]{4,16}$/.test(accountPin.value.trim());
-    button.disabled = sending || failed || !url.value.trim() || choice.value === "?"
+    button.disabled = sending || failed || !url.value.trim() || (!fallback.hidden && choice.value === "?")
       || !user.value.trim() || !pass.value || !mfaOk;
   }
 
@@ -683,14 +684,19 @@ function bindEntLogin() {
     update();
   }
 
-  /* Libellés selon l'ENT : ÉduConnect, compte ENT ou compte Pronote. */
-  function syncLabels() {
-    const label = labels[choice.value] || "";
-    const who = choice.value === "" ? "Pronote" : /ÉduConnect/.test(label) ? "ÉduConnect" : "de ton ENT";
-    document.getElementById("ent-cred-title").textContent =
-      choice.value === "?" ? "Connecte-toi" : `Connecte-toi avec ton compte ${who}`;
-    user.placeholder = choice.value === "?" ? "Identifiant" : `Identifiant ${who}`;
-    pass.placeholder = "Mot de passe";
+  /* L'ENT n'est pas à choisir : le serveur le trouve depuis l'adresse Pronote.
+     La liste n'apparaît que s'il n'est pas reconnu. */
+  function showFallback(show) {
+    fallback.hidden = !show;
+    if (!show) choice.value = "?";
+  }
+
+  /* Libellés selon l'ENT trouvé : ÉduConnect, compte ENT ou compte Pronote. */
+  function syncLabels(entId) {
+    const known = entId !== undefined && entId !== "?";
+    const who = !known ? "" : entId === "" ? "Pronote" : /ÉduConnect/.test(labels[entId] || "") ? "ÉduConnect" : "de ton ENT";
+    document.getElementById("ent-cred-title").textContent = known ? `Connecte-toi avec ton compte ${who}` : "Connecte-toi";
+    user.placeholder = known ? `Identifiant ${who}` : "Identifiant";
   }
 
   async function detect() {
@@ -704,19 +710,16 @@ function bindEntLogin() {
       if (seq !== detectSeq) return;
       const found = res.ents || [];
       detected.className = "qr-state";
+      showFallback(!found.length);
       if (found.length && found[0] === "") {
-        choice.value = "";
         detected.textContent = "✓ Pas d'ENT : connecte-toi avec ton identifiant Pronote";
       } else if (found.length) {
-        choice.value = found[0];
-        detected.textContent = found.length > 1
-          ? `✓ ENT trouvé : vérifie qu'il s'agit bien de « ${labels[found[0]]} »`
-          : `✓ ENT trouvé : ${labels[found[0]]}`;
+        detected.textContent = `✓ ${labels[found[0]].replace(/ · .*/, "")}`;
       } else {
         detected.className = "qr-state muted";
-        detected.textContent = "ENT non reconnu : choisis-le dans la liste.";
+        detected.textContent = "ENT non reconnu.";
       }
-      syncLabels();
+      syncLabels(found.length ? found[0] : undefined);
       changed();
     } catch (err) {
       if (seq !== detectSeq) return;
@@ -731,7 +734,7 @@ function bindEntLogin() {
     changed();
   });
   url.addEventListener("change", () => { clearTimeout(detectTimer); detect(); });
-  choice.addEventListener("change", () => { syncLabels(); changed(); });
+  choice.addEventListener("change", () => { syncLabels(choice.value); changed(); });
   [user, pass, accountPin].forEach((el) => el.addEventListener("input", changed));
 
   form.addEventListener("submit", async (e) => {
@@ -740,7 +743,7 @@ function bindEntLogin() {
     sending = true;
     update();
     status.className = "save-status login-status";
-    const steps = choice.value === ""
+    const steps = !fallback.hidden && choice.value === ""
       ? ["Connexion à Pronote…", "Récupération de ton emploi du temps…"]
       : ["Connexion à ton ENT…", "Connexion à Pronote…", "Récupération de ton emploi du temps…"];
     status.textContent = steps[0];
@@ -748,15 +751,21 @@ function bindEntLogin() {
       if (sending) status.textContent = steps[i + 1];
     }, ms));
     try {
-      const payload = { method: "ent", url: url.value.trim(), ent: choice.value, username: user.value.trim(), password: pass.value };
+      const payload = { method: "ent", url: url.value.trim(), username: user.value.trim(), password: pass.value };
+      if (!fallback.hidden) payload.ent = choice.value;
       if (!mfaStep.hidden) payload.accountPin = accountPin.value.trim();
       currentUser = await login(payload);
       pass.value = "";
       navigateTo("profil");
     } catch (err) {
       failed = !askAccountPin(form, status, err);
+      if (err instanceof ApiError && err.data.needsEnt && fallback.hidden) {
+        showFallback(true);          // ENT non reconnu : la liste apparaît
+        failed = false;
+        choice.focus();
+      }
       setStatus(status, err instanceof ApiError ? err.message : "Connexion impossible", false);
-      if (!failed) status.className = "save-status login-status";
+      if (!failed) status.className = "save-status login-status";   // étape de plus, pas une erreur
     } finally {
       stepTimers.forEach(clearTimeout);
       sending = false;

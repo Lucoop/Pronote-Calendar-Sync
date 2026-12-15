@@ -208,8 +208,16 @@ class Server(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("/ical/", me["icalUrl"])
 
+    def test_ent_found_from_address(self):
+        ent = {"method": "ent", "url": "https://0123456a.index-education.net/pronote/", "username": "eleve", "password": "demo"}
+        self.assertEqual(self.client.request("/api/login", ent)[0], 200)
+        status, data, _ = self.client.request("/api/login", {**ent, "url": "https://inconnu.index-education.net/"})
+        self.assertEqual((status, data.get("needsEnt")), (400, True))
+        self.assertEqual(self.client.request("/api/login", {**ent, "url": "https://inconnu.index-education.net/",
+                                                           "ent": "ent_hdf"})[0], 200)
+
     def test_ent_login_account_pin(self):
-        ent = {"method": "ent", "url": "x", "ent": "", "username": "mfa", "password": "demo"}
+        ent = {"method": "ent", "url": "x", "username": "mfa", "password": "demo"}
         status, data, _ = self.client.request("/api/login", ent)
         self.assertEqual((status, data.get("needsAccountPin")), (400, True))
         status, me, _ = self.client.request("/api/login", {**ent, "accountPin": "1234"})
@@ -315,6 +323,19 @@ class Ent(unittest.TestCase):
                 self.assertEqual(provider.detect_ent(url)["ents"], [""])
             with patch("requests.get", return_value=Resp("https://inconnu.example/login")):
                 self.assertEqual(provider.detect_ent(url)["ents"], [])
+            # plusieurs ENT sur le même serveur : essayés l'un après l'autre
+            from cloche.pronote import WrongPassword
+            tried = []
+
+            def one(url, ent_id, *rest):
+                tried.append(ent_id)
+                if ent_id == "occitanie_montpellier_educonnect":
+                    raise WrongPassword("non")
+                return ent_id
+            with patch("requests.get", return_value=Resp("https://cas.mon-ent-occitanie.fr/login")), \
+                    patch.object(provider, "_ent_login", side_effect=one):
+                self.assertEqual(provider.ent_login(url, None, "eleve", "mdp"), "occitanie_montpellier")
+                self.assertEqual(tried, ["occitanie_montpellier_educonnect", "occitanie_montpellier",])
             # redirection sur le même serveur, puis vers l'ENT
             answers = iter([Resp("/pronote/eleve.html?fd=1"), Resp("https://enthdf.fr/auth/login")])
             with patch("requests.get", side_effect=lambda *a, **k: next(answers)):

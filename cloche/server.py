@@ -8,7 +8,7 @@ Routes :
   GET  /api/logs               historique (30 jours)
   GET  /api/lessons            cours enregistrés (aperçu du calendrier)
   POST /api/login              {pin, qrText | image (data URL)} ou
-                               {method: "ent", url, ent, username, password} -> cookie de session
+                               {method: "ent", url, username, password, [ent]} -> cookie de session
   POST /api/ent/detect         {url} -> adresse Pronote normalisée + ENT probable(s)
   POST /api/logout
   POST /api/ical/rotate        nouveau lien iCal (l'ancien cesse de marcher)
@@ -32,7 +32,7 @@ from urllib.parse import urlparse
 
 from . import __version__
 from .ical import clean_prefs, ical, merge_prefs
-from .pronote import LoginError, NeedsAccountPin, decode_qr_image, ent_list, parse_qr_text
+from .pronote import LoginError, NeedsAccountPin, NeedsEnt, decode_qr_image, ent_list, parse_qr_text
 from .secrets_box import new_token, token_hash
 
 log = logging.getLogger("cloche.http")
@@ -113,7 +113,8 @@ class App:
         account_pin = data.get("accountPin") or None
         if data.get("method") == "ent":
             # Le mot de passe sert seulement à cette connexion : jamais stocké ni journalisé.
-            account = self.provider.ent_login(data.get("url"), data.get("ent"), data.get("username"),
+            ent = data.get("ent") if "ent" in data else None   # absent : trouvé depuis l'adresse
+            account = self.provider.ent_login(data.get("url"), ent, data.get("username"),
                                               data.get("password"), account_pin)
         else:
             account = self.qr_login(data, account_pin)
@@ -318,6 +319,8 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                 user_id = app.login(data)
             except NeedsAccountPin as e:
                 return self.json(400, {"error": str(e), "needsAccountPin": True})
+            except NeedsEnt as e:
+                return self.json(400, {"error": str(e), "needsEnt": True})
             except LoginError as e:
                 raise HttpError(400, str(e))
             log.info("Connexion utilisateur=%s", user_id)
