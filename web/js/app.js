@@ -569,7 +569,10 @@ async function renderLogin() {
             <label class="sr-only" for="ent-user" id="ent-user-label">Identifiant</label>
             <input type="text" id="ent-user" placeholder="Identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
             <label class="sr-only" for="ent-pass">Mot de passe</label>
-            <input type="password" id="ent-pass" placeholder="Mot de passe" autocomplete="current-password" enterkeyhint="go" />
+            <div class="pass-wrap">
+              <input type="password" id="ent-pass" placeholder="Mot de passe" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+              <button type="button" class="pass-toggle" id="ent-pass-toggle" aria-controls="ent-pass" aria-pressed="false">Afficher</button>
+            </div>
           </div>
         </li>
         ${mfa("ent-account-pin")}
@@ -737,18 +740,30 @@ function bindEntLogin() {
   choice.addEventListener("change", () => { syncLabels(choice.value); changed(); });
   [user, pass, accountPin].forEach((el) => el.addEventListener("input", changed));
 
+  /* Afficher / masquer le mot de passe (pour vérifier ce qu'on a tapé). */
+  const toggle = document.getElementById("ent-pass-toggle");
+  toggle.addEventListener("click", () => {
+    const show = pass.type === "password";
+    pass.type = show ? "text" : "password";
+    toggle.textContent = show ? "Masquer" : "Afficher";
+    toggle.setAttribute("aria-pressed", String(show));
+    pass.focus();
+  });
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (button.disabled) return;
     sending = true;
     update();
     status.className = "save-status login-status";
-    const steps = !fallback.hidden && choice.value === ""
-      ? ["Connexion à Pronote…", "Récupération de ton emploi du temps…"]
-      : ["Connexion à ton ENT…", "Connexion à Pronote…", "Récupération de ton emploi du temps…"];
-    status.textContent = steps[0];
-    const stepTimers = [2500, 6000].slice(0, steps.length - 1).map((ms, i) => setTimeout(() => {
-      if (sending) status.textContent = steps[i + 1];
+    // Durées mesurées avec ÉduConnect + Lycée connecté : ~12 s en tout.
+    const steps = (!fallback.hidden && choice.value === "")
+      ? [[0, "Connexion à Pronote…"], [3000, "Création de l'accès Cloche…"], [7000, "Récupération de ton emploi du temps…"]]
+      : [[0, "Connexion à ton ENT…"], [1500, "Connexion à Pronote par ton ENT…"],
+         [7500, "Création de l'accès Cloche…"], [11000, "Récupération de ton emploi du temps…"]];
+    status.textContent = `${steps[0][1]} Ça peut prendre une quinzaine de secondes.`;
+    const stepTimers = steps.slice(1).map(([ms, text]) => setTimeout(() => {
+      if (sending) status.textContent = text;
     }, ms));
     try {
       const payload = { method: "ent", url: url.value.trim(), username: user.value.trim(), password: pass.value };
@@ -756,6 +771,7 @@ function bindEntLogin() {
       if (!mfaStep.hidden) payload.accountPin = accountPin.value.trim();
       currentUser = await login(payload);
       pass.value = "";
+      pass.type = "password";
       navigateTo("profil");
     } catch (err) {
       failed = !askAccountPin(form, status, err);

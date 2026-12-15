@@ -8,6 +8,8 @@ import hashlib
 import io
 import ipaddress
 import json
+import logging
+import os
 import random
 import re
 import secrets
@@ -206,6 +208,8 @@ def ent_function(ent_id):
     if not check_ent(ent_id):
         return None
     from pronotepy import ent
+    from .educonnect import install
+    install()
     return getattr(ent, ent_id)
 
 
@@ -259,6 +263,36 @@ def _status(lesson):
     if not status and getattr(lesson, "outing", False):
         status = "Sortie pédagogique"
     return status
+
+
+log = logging.getLogger("cloche.pronote")
+
+
+class _TraceRequests:
+    """CLOCHE_TRACE_ENT=1 (en local seulement) : écrit chaque requête de la
+    connexion ENT — méthode, serveur, chemin, code de réponse — sans paramètres,
+    sans contenu, donc sans identifiant ni mot de passe."""
+
+    def __enter__(self):
+        import requests
+        self.original = original = requests.Session.request
+
+        def request(session, method, url, *a, **k):
+            r = original(session, method, url, *a, **k)
+            for step in list(r.history) + [r]:
+                u = urlparse(step.url)
+                log.info("ENT %s %s%s -> %s", method, u.hostname, u.path, step.status_code)
+            if "educonnect" in (urlparse(r.url).hostname or "") and method.upper() == "POST":
+                m = re.search(r'class="fr-alert[^"]*"[^>]*>(.*?)</div>', r.text or "", re.S)
+                if m:
+                    log.info("ENT message ÉduConnect : %s", re.sub(r"<[^>]+>|\s+", " ", m.group(1)).strip()[:200])
+            return r
+        requests.Session.request = request
+        return self
+
+    def __exit__(self, *exc):
+        import requests
+        requests.Session.request = self.original
 
 
 class PronoteProvider:
@@ -335,6 +369,9 @@ class PronoteProvider:
             url, candidates = normalize_pronote_url(url, self.allowed), [check_ent(ent_id)]
         for i, candidate in enumerate(candidates):
             try:
+                if os.getenv("CLOCHE_TRACE_ENT") == "1":
+                    with _TraceRequests():
+                        return self._ent_login(url, candidate, username, password, account_pin)
                 return self._ent_login(url, candidate, username, password, account_pin)
             except WrongPassword:
                 if i == len(candidates) - 1:
@@ -350,11 +387,14 @@ class PronoteProvider:
                                       account_pin=account_pin, device_name=DEVICE_NAME)
         except MFAError as e:
             raise ent_login_error(e)
-        except (ENTLoginError, CryptoError):
+        except (ENTLoginError, CryptoError) as e:
+            log.warning("Connexion ENT %s refusée : %s", ent_id, type(e).__name__)
             raise WrongPassword("Identifiant ou mot de passe incorrect.")
-        except Exception:
+        except Exception as e:
+            log.warning("Connexion ENT %s impossible : %s", ent_id, type(e).__name__)
             raise LoginError("Connexion impossible : vérifie l'adresse de ta page Pronote.")
         if not client.logged_in:
+            log.warning("Connexion ENT %s : Pronote n'a pas ouvert de session", ent_id)
             raise WrongPassword("Identifiant ou mot de passe incorrect.")
         pin = f"{secrets.randbelow(10000):04d}"
         try:

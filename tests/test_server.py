@@ -342,6 +342,45 @@ class Ent(unittest.TestCase):
                 self.assertEqual(provider.detect_ent(url)["ents"], ["ent_hdf"])
 
 
+class EduConnect(unittest.TestCase):
+    def test_intermediate_page_and_csrf(self):
+        from cloche.educonnect import educonnect
+
+        class R:
+            def __init__(self, url, text):
+                self.url, self.text, self.status_code = url, text, 200
+
+        base = "https://educonnect.education.gouv.fr/idp/profile/SAML2/Unsolicited/SSO"
+        ls = R(base + "?execution=e1s1", '<form action="/idp/x?execution=e1s1" method="post">'
+               '<input type="hidden" name="csrf_token" value="t1" /><input name="shib_idp_ls_supported" type="hidden" />'
+               '<input name="_eventId_proceed" type="hidden" /></form>')
+        login = R(base + "?execution=e1s2", '<form id="validerAuth" action="/idp/x?execution=e1s2" method="post">'
+                  '<input type="hidden" name="csrf_token" value="t2" /><input name="j_username" />'
+                  '<input name="j_password" type="password" /></form>')
+        saml = R("https://ent.example/acs", '<form action="https://ent.example/acs"><input name="SAMLResponse" value="ok" />'
+                 '<input name="RelayState" value="r" /></form>')
+        after = R(base + "?execution=e1s3", '<form action="/idp/x?execution=e1s3" method="post">'
+                  '<input type="hidden" name="csrf_token" value="t3" />'
+                  '<input name="shib_idp_ls_success.shib_idp_session_ss" type="hidden" value="true" /></form>')
+        done = R("https://ent.example/", "")
+        posts = []
+
+        class Session:
+            def get(self, url, **k):
+                return ls
+
+            def post(self, url, data=None, **k):
+                posts.append((url, dict(data)))
+                return {1: login, 2: after, 3: saml, 4: done}[len(posts)]
+
+        self.assertIs(educonnect(Session(), "eleve", "mdp", ls.url), done)
+        self.assertEqual(posts[0][1]["shib_idp_ls_supported"], "true")
+        self.assertEqual(posts[1][1], {"csrf_token": "t2", "j_username": "eleve", "j_password": "mdp", "_eventId_proceed": ""})
+        self.assertEqual(posts[2][1], {"csrf_token": "t3", "shib_idp_ls_success.shib_idp_session_ss": "true",
+                                       "_eventId_proceed": ""})
+        self.assertEqual(posts[3][1], {"SAMLResponse": "ok", "RelayState": "r"})
+
+
 class QrImage(unittest.TestCase):
     def test_photo_decoded(self):
         import io
