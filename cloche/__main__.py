@@ -9,6 +9,7 @@ Variables d'environnement :
   DEMO           1 = faux Pronote, base séparée             défaut : 0
 """
 import argparse
+import datetime as dt
 import logging
 import os
 import socket
@@ -17,6 +18,7 @@ from pathlib import Path
 
 from .backup import decrypt_backup, make_backup
 from .db import Database
+from .engine import TZ
 from .pronote import DemoProvider, PronoteProvider
 from .secrets_box import SecretBox
 from .server import App, make_server
@@ -62,9 +64,10 @@ def main():
 
     if args.command == "users":
         with db.connect() as c:
-            for r in c.execute("SELECT id, name, school, needs_login FROM users ORDER BY id"):
+            for r in c.execute("SELECT id, name, school, needs_login, created_at FROM users ORDER BY id"):
                 flag = "  (reconnexion nécessaire)" if r["needs_login"] else ""
-                print(f"{r['id']:>4}  {r['name']} — {r['school']}{flag}")
+                since = dt.datetime.fromisoformat(r["created_at"]).astimezone(TZ).strftime("%d/%m/%Y %H:%M")
+                print(f"{r['id']:>4}  inscrit le {since}  {r['name']} — {r['school']}{flag}")
         return
     if args.command == "once":
         if args.user:
