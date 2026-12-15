@@ -26,8 +26,8 @@
       <span class="snap-point" aria-hidden="true"></span>
       <div class="intro-stage">
         <h1 class="intro-title">Ton emploi du temps Pronote, dans ton calendrier.</h1>
-        <div class="demo-phone" aria-hidden="true">
-          <div class="demo-screen">
+        <iphone-preview class="demo-phone" aria-hidden="true">
+          <div class="ip-screen demo-screen">
             <div class="demo-status"><span>9:41</span><span class="demo-battery"></span></div>
             <div class="demo-top">
               <span class="demo-month">Décembre</span>
@@ -38,7 +38,7 @@
             </div>
             <div class="demo-day" id="demo-day"></div>
           </div>
-        </div>
+        </iphone-preview>
         <a class="intro-hint" href="#pourquoi" aria-label="Descendre">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></svg>
         </a>
@@ -65,30 +65,23 @@
         </div>
         <div class="hero-shots">
           <figure class="shot" data-px>
-            <div class="shot-phone">
-              <img src="img/ecran-widget.webp" width="600" height="1299" loading="lazy"
-                   alt="Écran verrouillé d'iPhone : le widget Calendrier affiche le prochain cours, « 2:30 – 3:25 PM, PHILOSOPHIE, K91 »." />
-            </div>
-            <figcaption>
+            <iphone-preview alt="Écran verrouillé, widget du prochain cours"></iphone-preview>
+            <figcaption class="shot-text">
               <h3>Sur ton écran verrouillé</h3>
               <p class="muted">Ton prochain cours et sa salle, dans les widgets.</p>
             </figcaption>
           </figure>
           <figure class="shot" data-px>
-            <div class="shot-phone lock" aria-hidden="true">
-              <div class="lock-screen">
-                <div class="demo-status"><span></span><span class="demo-battery"></span></div>
-                <span class="lock-date">Lun. 14 déc.</span>
-                <span class="lock-time" id="lock-time">9:35</span>
+            <iphone-preview aria-hidden="true">
+              <div class="ip-screen lock-screen">
                 <div class="lock-notif" id="lock-notif">
-                  <span class="lock-app"><small>Lun.</small>14</span>
-                  <span class="lock-text"><b>SCIENCES VIE &amp; TERRE</b>aujourd'hui à 10:05</span>
+                  <span class="lock-app"><small>mar.</small>15</span>
+                  <span class="lock-text"><b>PHILOSOPHIE</b>aujourd'hui à 10:05<br />H06 (pc)</span>
                   <span class="lock-in" id="lock-in">dans 30 min</span>
                 </div>
-                <div class="lock-widget"><b>10:05 – 11:00</b>SCIENCES VIE &amp; TERRE</div>
               </div>
-            </div>
-            <figcaption>
+            </iphone-preview>
+            <figcaption class="shot-text">
               <h3>Prévenu avant le premier cours</h3>
               <label class="lock-range">
                 <span class="lock-range-text"><span>Alerte</span><output id="lock-out" for="lock-alarm">30 min avant</output></span>
@@ -157,30 +150,21 @@
               <h3>Par défaut</h3>
               <p class="muted">Matières en majuscules, cours spéciaux signalés entre parenthèses. Les cours annulés disparaissent.</p>
             </figcaption>
-            <div class="view-phone">
-              <img src="img/vue-defaut.webp" width="600" height="1299" loading="lazy"
-                   alt="App Calendrier d'iPhone : matières en majuscules, « Sortie pédagogique » et « Exceptionnel » entre parenthèses, salle sous le titre." />
-            </div>
+            <iphone-preview class="view-phone" alt="Vue Par défaut"></iphone-preview>
           </figure>
           <figure class="view">
             <figcaption>
               <h3>Tout voir</h3>
               <p class="muted">Les cours annulés et les profs absents restent dans ton calendrier, avec la raison.</p>
             </figcaption>
-            <div class="view-phone">
-              <img src="img/vue-tout.webp" width="600" height="1299" loading="lazy"
-                   alt="Même semaine avec les cours annulés gardés : « Cours annulé » et « Prof. absent » restent visibles." />
-            </div>
+            <iphone-preview class="view-phone" alt="Vue Tout voir"></iphone-preview>
           </figure>
           <figure class="view">
             <figcaption>
               <h3>Épuré</h3>
               <p class="muted">Matières en minuscules et salle dans le titre : idéal pour les widgets.</p>
             </figcaption>
-            <div class="view-phone">
-              <img src="img/vue-epure.webp" width="600" height="1299" loading="lazy"
-                   alt="Même semaine en version épurée : « Philosophie · H06 (pc) », matières en minuscules et salle dans le titre." />
-            </div>
+            <iphone-preview class="view-phone" alt="Vue Épuré"></iphone-preview>
           </figure>
         </div>
       </div>
@@ -305,6 +289,7 @@
   <script src="js/pixel-reveal.js"></script>
   <script src="js/pixel-blast.js"></script>
   <script src="js/background.js"></script>
+  <script src="js/iphone.js"></script>
   <script src="js/projet.js"></script>
 </body>
 </html>

@@ -40,7 +40,7 @@ def main():
     html = versioned(html.encode("utf-8"), WEB).decode("utf-8")
     (OUT / "index.html").write_text(html, encoding="utf-8")
     for f in ("styles.css", "js/pixel-reveal.js", "js/pixel-blast.js",
-              "js/background.js", "js/projet.js",
+              "js/background.js", "js/iphone.js", "js/projet.js",
               "favicon.ico", "favicon.svg", "apple-touch-icon.png"):
         shutil.copy(WEB / f, OUT / f)
     print(f"Page exportée dans {OUT}")

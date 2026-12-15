@@ -1,4 +1,4 @@
-"""Accès à Pronote (Pronotepy) : connexion par QR code + PIN, lecture des cours.
+"""Accès à Pronote (Pronotepy) : connexion par QR code + PIN ou par l'ENT, lecture des cours.
 
 Aucun mot de passe n'est demandé ni stocké : seul le jeton de reconnexion
 renvoyé par Pronote est gardé (chiffré par l'appelant).
@@ -8,12 +8,15 @@ import hashlib
 import io
 import ipaddress
 import json
+import logging
+import os
 import random
 import re
+import secrets
 import socket
 import uuid
 from dataclasses import dataclass
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from .engine import TZ, weeks, window
 
@@ -24,6 +27,14 @@ class LoginError(Exception):
 
 class NeedsAccountPin(LoginError):
     """Le compte Pronote a la double authentification : il faut son code personnel."""
+
+
+class NeedsEnt(LoginError):
+    """L'ENT du lycée n'a pas été reconnu : l'élève doit le choisir dans la liste."""
+
+
+class WrongPassword(LoginError):
+    """Identifiant ou mot de passe refusé (on peut essayer l'ENT suivant)."""
 
 
 ACCOUNT_PIN_RE = re.compile(r"[0-9A-Za-z]{4,16}")
@@ -124,6 +135,117 @@ def identity_of(pronote_url: str, username: str) -> str:
     return hashlib.sha256(f"{u.hostname}|{username}".encode()).hexdigest()
 
 
+# ---------- Connexion par l'ENT ----------
+# Le mot de passe ne sert qu'à ouvrir une session Pronote le temps de demander
+# un QR code de connexion : la suite est exactement la connexion par QR code,
+# et seul le jeton de reconnexion est gardé. Le mot de passe n'est jamais stocké.
+
+# (identifiant, nom affiché) — identifiants = fonctions de pronotepy.ent.
+# "" = pas d'ENT : identifiant et mot de passe Pronote.
+ENTS = (
+    ("", "Pas d'ENT : identifiant Pronote"),
+    ("bordeaux", "ÉduConnect, directement depuis Pronote"),
+    ("cas_agora06", "Agora 06 (Alpes-Maritimes) · ÉduConnect"),
+    ("cas_arsene76_edu", "Arsène 76 (Seine-Maritime) · ÉduConnect"),
+    ("cas_arsene76", "Arsène 76 (Seine-Maritime) · compte ENT"),
+    ("atrium_sud", "Atrium Sud (Provence-Alpes-Côte d'Azur)"),
+    ("cas_cybercolleges42_edu", "Cybercollèges 42 (Loire) · ÉduConnect"),
+    ("ecollege_haute_garonne_edu", "eCollège 31 (Haute-Garonne) · ÉduConnect"),
+    ("ent_ecollege78", "eCollège 78 (Yvelines)"),
+    ("eclat_bfc", "Eclat-BFC (Bourgogne-Franche-Comté) · ÉduConnect"),
+    ("ent_elyco", "e-lyco (Pays de la Loire)"),
+    ("ent77", "ENT 77 (Seine-et-Marne)"),
+    ("ent_94", "ENT 94 (Val-de-Marne) · ÉduConnect"),
+    ("cas_ent27", "ENT 27 (Eure)"),
+    ("ent_auvergnerhonealpe", "ENT Auvergne-Rhône-Alpes · ÉduConnect"),
+    ("ent_creuse_educonnect", "ENT Creuse · ÉduConnect"),
+    ("ent_creuse", "ENT Creuse · compte ENT"),
+    ("ent_hdf", "ENT Hauts-de-France · ÉduConnect"),
+    ("ent_mayotte", "ENT Mayotte"),
+    ("occitanie_montpellier_educonnect", "ENT Occitanie, Montpellier · ÉduConnect"),
+    ("occitanie_montpellier", "ENT Occitanie, Montpellier · compte ENT"),
+    ("occitanie_toulouse_edu", "ENT Occitanie, Toulouse · ÉduConnect"),
+    ("cas_kosmos", "Kosmos Éducation"),
+    ("l_normandie", "L'Educ de Normandie · ÉduConnect"),
+    ("laclasse_educonnect", "Laclasse (Lyon) · ÉduConnect"),
+    ("laclasse_lyon", "Laclasse (Lyon) · compte ENT"),
+    ("lyceeconnecte_edu", "Lycée connecté (Nouvelle-Aquitaine) · ÉduConnect"),
+    ("lyceeconnecte_aquitaine", "Lycée connecté (Nouvelle-Aquitaine) · compte ENT"),
+    ("monbureaunumerique", "Mon Bureau Numérique (Grand Est) · ÉduConnect"),
+    ("ent_essonne", "Mon collège Essonne"),
+    ("val_de_marne", "Mon collège Val-de-Marne · ÉduConnect"),
+    ("val_doise", "Mon collège Val-d'Oise"),
+    ("ent_var", "Mon collège Var · ÉduConnect"),
+    ("ile_de_france", "Monlycée.net (Île-de-France)"),
+    ("ac_orleans_tours", "NetO'Centre (Orléans-Tours) · ÉduConnect"),
+    ("neoconnect_guadeloupe", "Néoconnect (Guadeloupe)"),
+    ("paris_classe_numerique", "Paris Classe Numérique"),
+    ("ac_poitiers", "Académie de Poitiers · ÉduConnect"),
+    ("ac_reunion", "Académie de La Réunion · ÉduConnect"),
+)
+ENT_IDS = {k for k, _ in ENTS}
+HUB_EDUCONNECT_HOST = "hubeduconnect.index-education.net"
+
+
+def ent_list():
+    return [{"id": k, "label": label} for k, label in ENTS]
+
+
+def check_ent(ent_id):
+    if not isinstance(ent_id, str) or ent_id not in ENT_IDS:
+        raise LoginError("Choisis ton ENT dans la liste.")
+    return ent_id
+
+
+def check_user_password(username, password):
+    if not isinstance(username, str) or not 1 <= len(username.strip()) <= 200:
+        raise LoginError("Entre ton identifiant.")
+    if not isinstance(password, str) or not 1 <= len(password) <= 200:
+        raise LoginError("Entre ton mot de passe.")
+
+
+def ent_function(ent_id):
+    if not check_ent(ent_id):
+        return None
+    from pronotepy import ent
+    from .educonnect import install
+    install()
+    return getattr(ent, ent_id)
+
+
+def ent_host(ent_id):
+    """Serveur de connexion de l'ENT (pour reconnaître l'ENT d'un lycée)."""
+    if ent_id == "bordeaux":
+        return HUB_EDUCONNECT_HOST
+    fn = ent_function(ent_id)
+    kw = getattr(fn, "keywords", {}) or {}
+    return (urlparse(kw.get("url") or kw.get("domain") or "").hostname or "").lower()
+
+
+def normalize_pronote_url(url, allowed_suffixes):
+    """Adresse collée par l'élève (page de connexion, lien de l'ENT…) →
+    https://<serveur>/pronote/eleve.html, après vérification du serveur."""
+    if not isinstance(url, str) or not url.strip() or len(url) > 2000:
+        raise LoginError("Colle l'adresse de ta page Pronote.")
+    url = url.strip()
+    if not re.match(r"^[a-z]+://", url, re.I):
+        url = "https://" + url
+    u = urlparse(url)
+    host = check_pronote_url(f"https://{u.hostname or ''}/", allowed_suffixes)
+    m = re.match(r"^(.*?/pronote)(?:/|$)", u.path, re.I)
+    base = m.group(1) if m else "/pronote"
+    return f"https://{host}{base}/eleve.html"
+
+
+def ent_login_error(e):
+    """Traduit les erreurs de double authentification de pronotepy."""
+    if "PIN is required" in str(e):
+        return NeedsAccountPin("Ton compte Pronote est protégé par un code personnel : entre-le pour continuer.")
+    if "Invalid PIN" in str(e):
+        return NeedsAccountPin("Code personnel incorrect.")
+    return LoginError("Pronote a refusé la double authentification.")
+
+
 # ---------- Fournisseur réel ----------
 
 def _iso(d):
@@ -141,6 +263,36 @@ def _status(lesson):
     if not status and getattr(lesson, "outing", False):
         status = "Sortie pédagogique"
     return status
+
+
+log = logging.getLogger("cloche.pronote")
+
+
+class _TraceRequests:
+    """CLOCHE_TRACE_ENT=1 (en local seulement) : écrit chaque requête de la
+    connexion ENT — méthode, serveur, chemin, code de réponse — sans paramètres,
+    sans contenu, donc sans identifiant ni mot de passe."""
+
+    def __enter__(self):
+        import requests
+        self.original = original = requests.Session.request
+
+        def request(session, method, url, *a, **k):
+            r = original(session, method, url, *a, **k)
+            for step in list(r.history) + [r]:
+                u = urlparse(step.url)
+                log.info("ENT %s %s%s -> %s", method, u.hostname, u.path, step.status_code)
+            if "educonnect" in (urlparse(r.url).hostname or "") and method.upper() == "POST":
+                m = re.search(r'class="fr-alert[^"]*"[^>]*>(.*?)</div>', r.text or "", re.S)
+                if m:
+                    log.info("ENT message ÉduConnect : %s", re.sub(r"<[^>]+>|\s+", " ", m.group(1)).strip()[:200])
+            return r
+        requests.Session.request = request
+        return self
+
+    def __exit__(self, *exc):
+        import requests
+        requests.Session.request = self.original
 
 
 class PronoteProvider:
@@ -177,6 +329,82 @@ class PronoteProvider:
         name = getattr(client.info, "name", "") or "Élève"
         school = getattr(client.info, "establishment", "") or host
         return Account(identity_of(creds["pronote_url"], creds["username"]), name, school, creds)
+
+    def detect_ent(self, url) -> dict:
+        """Devine l'ENT d'un lycée : la page Pronote d'un lycée avec ENT renvoie
+        vers le serveur de connexion de l'ENT. Seul le serveur Pronote (vérifié)
+        est contacté ; l'adresse de redirection est seulement lue."""
+        import requests
+
+        url = normalize_pronote_url(url, self.allowed)
+        host = urlparse(url).hostname
+        target = url
+        for _ in range(3):
+            try:
+                r = requests.get(target, allow_redirects=False, timeout=8,
+                                 headers={"User-Agent": "Mozilla/5.0 (Cloche)"})
+            except requests.RequestException:
+                raise LoginError("Pronote ne répond pas à cette adresse.")
+            location = r.headers.get("Location") if r.is_redirect else None
+            if not location:
+                return {"url": url, "ents": [""]}   # page de connexion de Pronote : pas d'ENT
+            target = urljoin(target, location)
+            where = (urlparse(target).hostname or "").lower()
+            if where != host:
+                return {"url": url, "ents": [k for k, _ in ENTS if k and ent_host(k) == where]}
+        return {"url": url, "ents": []}
+
+    def ent_login(self, url, ent_id, username, password, account_pin=None) -> Account:
+        """ent_id None : l'ENT est trouvé depuis l'adresse Pronote. Si plusieurs ENT
+        partagent le même serveur de connexion (ÉduConnect ou compte ENT), ils sont
+        essayés l'un après l'autre."""
+        check_user_password(username, password)
+        account_pin = check_account_pin(account_pin)
+        if ent_id is None:
+            found = self.detect_ent(url)
+            url, candidates = found["url"], found["ents"]
+            if not candidates:
+                raise NeedsEnt("ENT non reconnu : choisis-le dans la liste.")
+        else:
+            url, candidates = normalize_pronote_url(url, self.allowed), [check_ent(ent_id)]
+        for i, candidate in enumerate(candidates):
+            try:
+                if os.getenv("CLOCHE_TRACE_ENT") == "1":
+                    with _TraceRequests():
+                        return self._ent_login(url, candidate, username, password, account_pin)
+                return self._ent_login(url, candidate, username, password, account_pin)
+            except WrongPassword:
+                if i == len(candidates) - 1:
+                    raise
+
+    def _ent_login(self, url, ent_id, username, password, account_pin) -> Account:
+        import pronotepy
+        from pronotepy.exceptions import CryptoError, ENTLoginError, MFAError
+
+        ent = ent_function(ent_id)
+        try:
+            client = pronotepy.Client(url, username, password, ent=ent,
+                                      account_pin=account_pin, device_name=DEVICE_NAME)
+        except MFAError as e:
+            raise ent_login_error(e)
+        except (ENTLoginError, CryptoError) as e:
+            log.warning("Connexion ENT %s refusée : %s", ent_id, type(e).__name__)
+            raise WrongPassword("Identifiant ou mot de passe incorrect.")
+        except Exception as e:
+            log.warning("Connexion ENT %s impossible : %s", ent_id, type(e).__name__)
+            raise LoginError("Connexion impossible : vérifie l'adresse de ta page Pronote.")
+        if not client.logged_in:
+            log.warning("Connexion ENT %s : Pronote n'a pas ouvert de session", ent_id)
+            raise WrongPassword("Identifiant ou mot de passe incorrect.")
+        pin = f"{secrets.randbelow(10000):04d}"
+        try:
+            qr = client.request_qr_code_data(pin)
+        except Exception:
+            raise LoginError("Pronote n'a pas pu créer de connexion pour Cloche. Réessaie dans un moment.")
+        finally:
+            client.password = ""
+            del client
+        return self.login(qr, pin, account_pin)
 
     def fetch(self, creds: dict, t):
         """Renvoie (cours de la fenêtre, nouveau jeton à enregistrer)."""
@@ -232,6 +460,35 @@ class DemoProvider:
             if account_pin != "1234":
                 raise NeedsAccountPin("Code personnel incorrect.")
         key = json.dumps(qr, sort_keys=True)
+        return Account(hashlib.sha256(key.encode()).hexdigest(), "Élève de démonstration",
+                       "Lycée de démonstration", {"demo": True, "n": 0})
+
+    def detect_ent(self, url) -> dict:
+        if not isinstance(url, str) or not url.strip():
+            raise LoginError("Colle l'adresse de ta page Pronote.")
+        if "inconnu" in url:
+            return {"url": url.strip(), "ents": []}
+        return {"url": url.strip(), "ents": ["" if "sans-ent" in url else "monbureaunumerique"]}
+
+    def ent_login(self, url, ent_id, username, password, account_pin=None) -> Account:
+        """Mode démo : n'importe quel identifiant, mot de passe « demo ».
+        L'identifiant « mfa » simule la double authentification (code 1234).
+        Une adresse contenant « inconnu » simule un ENT non reconnu."""
+        check_user_password(username, password)
+        if ent_id is None:
+            if "inconnu" in str(url):
+                raise NeedsEnt("ENT non reconnu : choisis-le dans la liste.")
+        else:
+            check_ent(ent_id)
+        if password != "demo":
+            raise LoginError("Identifiant ou mot de passe incorrect. (Mode démo : le mot de passe est demo.)")
+        if username.strip() == "mfa":
+            account_pin = check_account_pin(account_pin)
+            if account_pin is None:
+                raise NeedsAccountPin("Ton compte Pronote est protégé par un code personnel : entre-le pour continuer.")
+            if account_pin != "1234":
+                raise NeedsAccountPin("Code personnel incorrect.")
+        key = f"ent|{url}|{username.strip()}"
         return Account(hashlib.sha256(key.encode()).hexdigest(), "Élève de démonstration",
                        "Lycée de démonstration", {"demo": True, "n": 0})
 

@@ -10,7 +10,8 @@ from unittest.mock import patch
 
 from cloche.db import Database
 from cloche.engine import TZ
-from cloche.pronote import AuthExpired, DemoProvider, LoginError, check_pronote_url, check_qr
+from cloche.pronote import (ENTS, AuthExpired, DemoProvider, LoginError, PronoteProvider, check_pronote_url,
+                            check_qr, ent_function, ent_host, normalize_pronote_url)
 from cloche.secrets_box import SecretBox
 from cloche.server import App, make_server
 from cloche.sync import Syncer
@@ -196,6 +197,39 @@ class Server(unittest.TestCase):
         self.assertEqual(len(a.request("/api/logs")[1]), 1)
         self.assertEqual(b.request("/api/logs")[1], [])
 
+    def test_ent_login(self):
+        ent = {"method": "ent", "url": "https://0123456a.index-education.net/pronote/", "ent": "monbureaunumerique",
+               "username": "eleve", "password": "faux"}
+        status, data, _ = self.client.request("/api/login", ent)
+        self.assertEqual(status, 400)
+        status, data, _ = self.client.request("/api/login", {**ent, "ent": "inconnu", "password": "demo"})
+        self.assertEqual(status, 400)
+        status, me, _ = self.client.request("/api/login", {**ent, "password": "demo"})
+        self.assertEqual(status, 200)
+        self.assertIn("/ical/", me["icalUrl"])
+
+    def test_ent_found_from_address(self):
+        ent = {"method": "ent", "url": "https://0123456a.index-education.net/pronote/", "username": "eleve", "password": "demo"}
+        self.assertEqual(self.client.request("/api/login", ent)[0], 200)
+        status, data, _ = self.client.request("/api/login", {**ent, "url": "https://inconnu.index-education.net/"})
+        self.assertEqual((status, data.get("needsEnt")), (400, True))
+        self.assertEqual(self.client.request("/api/login", {**ent, "url": "https://inconnu.index-education.net/",
+                                                           "ent": "ent_hdf"})[0], 200)
+
+    def test_ent_login_account_pin(self):
+        ent = {"method": "ent", "url": "x", "username": "mfa", "password": "demo"}
+        status, data, _ = self.client.request("/api/login", ent)
+        self.assertEqual((status, data.get("needsAccountPin")), (400, True))
+        status, me, _ = self.client.request("/api/login", {**ent, "accountPin": "1234"})
+        self.assertEqual(status, 200)
+
+    def test_ent_detect_and_list(self):
+        _, info, _ = self.client.request("/api/info")
+        self.assertEqual(info["ents"][0], {"id": "", "label": "Pas d'ENT : identifiant Pronote"})
+        status, res, _ = self.client.request("/api/ent/detect", {"url": "https://0123456a.index-education.net/pronote/"})
+        self.assertEqual((status, res["ents"]), (200, ["monbureaunumerique"]))
+        self.assertEqual(self.client.request("/api/ent/detect", {"url": "  "})[0], 400)
+
     def test_rate_limit(self):
         for _ in range(10):
             self.client.request("/api/login", {"pin": "1234", "qrText": "{}"})
@@ -250,6 +284,101 @@ class Validation(unittest.TestCase):
             with self.assertRaises(LoginError):
                 check_qr({**self.QR, "jeton": "not-hex"}, "1234", ["index-education.net"])
 
+
+
+class Ent(unittest.TestCase):
+    PUBLIC = [(0, 0, 0, "", ("93.184.216.34", 443))]
+
+    def test_every_ent_exists(self):
+        for ent_id, _ in ENTS:
+            if ent_id:
+                self.assertTrue(callable(ent_function(ent_id)), ent_id)
+                self.assertTrue(ent_host(ent_id), ent_id)
+
+    def test_pronote_url_normalized(self):
+        with patch("socket.getaddrinfo", return_value=self.PUBLIC):
+            for url in ("0123456a.index-education.net/pronote/", "https://0123456a.index-education.net/pronote",
+                        "https://0123456a.index-education.net/pronote/eleve.html?identifiant=x",
+                        "https://0123456a.index-education.net/pronote/mobile.eleve.html"):
+                self.assertEqual(normalize_pronote_url(url, ["index-education.net"]),
+                                 "https://0123456a.index-education.net/pronote/eleve.html", url)
+            with self.assertRaises(LoginError):
+                normalize_pronote_url("https://evil.example/pronote/", ["index-education.net"])
+            with self.assertRaises(LoginError):
+                normalize_pronote_url("", ["index-education.net"])
+
+    def test_detect_reads_redirect_only(self):
+        class Resp:
+            def __init__(self, location):
+                self.headers = {"Location": location} if location else {}
+                self.is_redirect = bool(location)
+
+        provider = PronoteProvider()
+        url = "https://0123456a.index-education.net/pronote/"
+        with patch("socket.getaddrinfo", return_value=self.PUBLIC):
+            with patch("requests.get", return_value=Resp("https://cas.monbureaunumerique.fr/login?service=x")) as get:
+                self.assertEqual(provider.detect_ent(url)["ents"], ["monbureaunumerique"])
+                self.assertFalse(get.call_args.kwargs["allow_redirects"])
+            with patch("requests.get", return_value=Resp(None)):
+                self.assertEqual(provider.detect_ent(url)["ents"], [""])
+            with patch("requests.get", return_value=Resp("https://inconnu.example/login")):
+                self.assertEqual(provider.detect_ent(url)["ents"], [])
+            # plusieurs ENT sur le même serveur : essayés l'un après l'autre
+            from cloche.pronote import WrongPassword
+            tried = []
+
+            def one(url, ent_id, *rest):
+                tried.append(ent_id)
+                if ent_id == "occitanie_montpellier_educonnect":
+                    raise WrongPassword("non")
+                return ent_id
+            with patch("requests.get", return_value=Resp("https://cas.mon-ent-occitanie.fr/login")), \
+                    patch.object(provider, "_ent_login", side_effect=one):
+                self.assertEqual(provider.ent_login(url, None, "eleve", "mdp"), "occitanie_montpellier")
+                self.assertEqual(tried, ["occitanie_montpellier_educonnect", "occitanie_montpellier",])
+            # redirection sur le même serveur, puis vers l'ENT
+            answers = iter([Resp("/pronote/eleve.html?fd=1"), Resp("https://enthdf.fr/auth/login")])
+            with patch("requests.get", side_effect=lambda *a, **k: next(answers)):
+                self.assertEqual(provider.detect_ent(url)["ents"], ["ent_hdf"])
+
+
+class EduConnect(unittest.TestCase):
+    def test_intermediate_page_and_csrf(self):
+        from cloche.educonnect import educonnect
+
+        class R:
+            def __init__(self, url, text):
+                self.url, self.text, self.status_code = url, text, 200
+
+        base = "https://educonnect.education.gouv.fr/idp/profile/SAML2/Unsolicited/SSO"
+        ls = R(base + "?execution=e1s1", '<form action="/idp/x?execution=e1s1" method="post">'
+               '<input type="hidden" name="csrf_token" value="t1" /><input name="shib_idp_ls_supported" type="hidden" />'
+               '<input name="_eventId_proceed" type="hidden" /></form>')
+        login = R(base + "?execution=e1s2", '<form id="validerAuth" action="/idp/x?execution=e1s2" method="post">'
+                  '<input type="hidden" name="csrf_token" value="t2" /><input name="j_username" />'
+                  '<input name="j_password" type="password" /></form>')
+        saml = R("https://ent.example/acs", '<form action="https://ent.example/acs"><input name="SAMLResponse" value="ok" />'
+                 '<input name="RelayState" value="r" /></form>')
+        after = R(base + "?execution=e1s3", '<form action="/idp/x?execution=e1s3" method="post">'
+                  '<input type="hidden" name="csrf_token" value="t3" />'
+                  '<input name="shib_idp_ls_success.shib_idp_session_ss" type="hidden" value="true" /></form>')
+        done = R("https://ent.example/", "")
+        posts = []
+
+        class Session:
+            def get(self, url, **k):
+                return ls
+
+            def post(self, url, data=None, **k):
+                posts.append((url, dict(data)))
+                return {1: login, 2: after, 3: saml, 4: done}[len(posts)]
+
+        self.assertIs(educonnect(Session(), "eleve", "mdp", ls.url), done)
+        self.assertEqual(posts[0][1]["shib_idp_ls_supported"], "true")
+        self.assertEqual(posts[1][1], {"csrf_token": "t2", "j_username": "eleve", "j_password": "mdp", "_eventId_proceed": ""})
+        self.assertEqual(posts[2][1], {"csrf_token": "t3", "shib_idp_ls_success.shib_idp_session_ss": "true",
+                                       "_eventId_proceed": ""})
+        self.assertEqual(posts[3][1], {"SAMLResponse": "ok", "RelayState": "r"})
 
 
 class QrImage(unittest.TestCase):

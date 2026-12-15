@@ -514,14 +514,73 @@ function bindProfile() {
 
 /* ---------- Connexion ---------- */
 
+const LOGIN_METHOD_KEY = "cloche.loginMethod";
+
 async function renderLogin() {
-  const demo = serverInfo.demo
+  const method = localStorage.getItem(LOGIN_METHOD_KEY) === "qr" ? "qr" : "ent";
+  const demoQr = serverInfo.demo
     ? `<p class="note">Mode démo : ouvre « Je n'ai pas d'image », écris <code>{}</code>, puis le code <code>0000</code>.</p>`
     : "";
+  const demoEnt = serverInfo.demo
+    ? `<p class="note">Mode démo : n'importe quelle adresse (avec « inconnu » : ENT non reconnu) et n'importe quel identifiant, mot de passe <code>demo</code> (identifiant <code>mfa</code> : code personnel <code>1234</code>).</p>`
+    : "";
+  const ents = (serverInfo.ents || [])
+    .map((e) => `<option value="${esc(e.id)}">${esc(e.label)}</option>`).join("");
+  const mfa = (id) => `
+        <li class="mfa-step" hidden>
+          <label class="step-title" for="${id}">Entre ton code personnel Pronote</label>
+          <p class="muted">Ton compte a la double authentification. Ce code sert une seule fois, à enregistrer Cloche comme appareil de confiance : il n'est pas conservé.</p>
+          <input type="password" id="${id}" class="pin account-pin" inputmode="numeric" maxlength="16" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="go" />
+        </li>`;
+  const actions = (demo) => `
+      ${demo}
+      <div class="login-actions">
+        <button type="submit" class="btn" disabled>Se connecter</button>
+        <p class="save-status login-status" role="status" aria-live="polite"></p>
+      </div>`;
   return `
     <h1 class="view-title" tabindex="-1">${currentUser ? "Reconnexion à Pronote" : "Connexion"}</h1>
-    <p class="muted intro">Connecte-toi en 2 étapes pour recevoir le lien qui ajoute ton emploi du temps à ton calendrier. Pas besoin de ton mot de passe Pronote.</p>
-    <form class="card login" id="login-form" data-px novalidate>
+    <p class="muted intro">Connecte-toi pour recevoir le lien qui ajoute ton emploi du temps à ton calendrier.</p>
+    <div class="method-switch" role="group" aria-label="Façon de se connecter">
+      <button type="button" class="method-btn" data-method="ent" aria-pressed="${method === "ent"}">Avec mon ENT</button>
+      <button type="button" class="method-btn" data-method="qr" aria-pressed="${method === "qr"}">Avec un QR code</button>
+    </div>
+
+    <form class="card login" id="ent-form" data-px novalidate${method === "ent" ? "" : " hidden"}>
+      <ol class="steps">
+        <li>
+          <label class="step-title" for="ent-url">Colle l'adresse de ta page Pronote</label>
+          <p class="muted">Ouvre Pronote depuis ton ENT ou ton navigateur, puis copie l'adresse de la page. Elle ressemble à <code>https://0000000a.index-education.net/pronote/</code>.</p>
+          <input type="url" id="ent-url" inputmode="url" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://…index-education.net/pronote/" />
+          <p class="qr-state" id="ent-detect" aria-live="polite"></p>
+        </li>
+        <li class="ent-fallback" hidden>
+          <label class="step-title" for="ent-choice">Choisis ton ENT</label>
+          <p class="muted">Cloche n'a pas reconnu ton ENT : choisis celui sur lequel tu te connectes avant d'arriver sur Pronote.</p>
+          <select id="ent-choice" class="ent-choice">
+            <option value="?" disabled selected>Choisir…</option>
+            ${ents}
+          </select>
+        </li>
+        <li>
+          <p class="step-title" id="ent-cred-title">Connecte-toi</p>
+          <p class="muted">Ton mot de passe sert une seule fois, à demander à Pronote un accès pour Cloche. Il n'est jamais enregistré.</p>
+          <div class="cred-fields">
+            <label class="sr-only" for="ent-user" id="ent-user-label">Identifiant</label>
+            <input type="text" id="ent-user" placeholder="Identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <label class="sr-only" for="ent-pass">Mot de passe</label>
+            <div class="pass-wrap">
+              <input type="password" id="ent-pass" placeholder="Mot de passe" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+              <button type="button" class="pass-toggle" id="ent-pass-toggle" aria-controls="ent-pass" aria-pressed="false">Afficher</button>
+            </div>
+          </div>
+        </li>
+        ${mfa("ent-account-pin")}
+      </ol>
+      ${actions(demoEnt)}
+    </form>
+
+    <form class="card login" id="login-form" data-px novalidate${method === "qr" ? "" : " hidden"}>
       <ol class="steps">
         <li>
           <p class="step-title" id="qr-title">Récupère ton QR code Pronote</p>
@@ -542,17 +601,9 @@ async function renderLogin() {
           <label class="step-title" for="pin">Entre ton code à 4 chiffres</label>
           <input type="text" id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="go" />
         </li>
-        <li id="mfa-step" hidden>
-          <label class="step-title" for="account-pin">Entre ton code personnel Pronote</label>
-          <p class="muted">Ton compte a la double authentification. Ce code sert une seule fois, à enregistrer Cloche comme appareil de confiance : il n'est pas conservé.</p>
-          <input type="password" id="account-pin" class="pin" inputmode="numeric" maxlength="16" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="go" />
-        </li>
+        ${mfa("account-pin")}
       </ol>
-      ${demo}
-      <div class="login-actions">
-        <button type="submit" class="btn" disabled>Se connecter</button>
-        <p class="save-status" id="login-status" role="status" aria-live="polite"></p>
-      </div>
+      ${actions(demoQr)}
     </form>`;
 }
 
@@ -578,13 +629,175 @@ async function imageToDataUrl(file) {
 }
 
 function bindLogin() {
+  bindLoginMethods();
+  bindEntLogin();
+  bindQrLogin();
+}
+
+/** Choix « Avec mon ENT » / « Avec un QR code » (retenu pour la prochaine fois). */
+function bindLoginMethods() {
+  const forms = { ent: document.getElementById("ent-form"), qr: document.getElementById("login-form") };
+  const buttons = document.querySelectorAll(".method-btn");
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    const method = b.dataset.method;
+    buttons.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    for (const [k, f] of Object.entries(forms)) f.hidden = k !== method;
+    try { localStorage.setItem(LOGIN_METHOD_KEY, method); } catch { /* navigation privée */ }
+  }));
+}
+
+/** Après un refus « code personnel requis » : l'étape apparaît (ce n'est pas une erreur). */
+function askAccountPin(form, status, err) {
+  const step = form.querySelector(".mfa-step");
+  if (!(err instanceof ApiError && err.data.needsAccountPin && step.hidden)) return false;
+  step.hidden = false;
+  status.className = "save-status login-status";
+  step.querySelector("input").focus();
+  return true;
+}
+
+function bindEntLogin() {
+  const form = document.getElementById("ent-form");
+  const status = form.querySelector(".login-status");
+  const url = document.getElementById("ent-url");
+  const detected = document.getElementById("ent-detect");
+  const choice = document.getElementById("ent-choice");
+  const fallback = form.querySelector(".ent-fallback");
+  const user = document.getElementById("ent-user");
+  const pass = document.getElementById("ent-pass");
+  const mfaStep = form.querySelector(".mfa-step");
+  const accountPin = document.getElementById("ent-account-pin");
+  const button = form.querySelector("button[type=submit]");
+  const labels = Object.fromEntries((serverInfo.ents || []).map((e) => [e.id, e.label]));
+
+  let failed = false;
+  let sending = false;
+  let detectTimer = 0;
+  let detectSeq = 0;
+
+  function update() {
+    const mfaOk = mfaStep.hidden || /^[0-9A-Za-z]{4,16}$/.test(accountPin.value.trim());
+    button.disabled = sending || failed || !url.value.trim() || (!fallback.hidden && choice.value === "?")
+      || !user.value.trim() || !pass.value || !mfaOk;
+  }
+
+  function changed() {
+    failed = false;
+    if (!sending) setStatus(status, "");
+    update();
+  }
+
+  /* L'ENT n'est pas à choisir : le serveur le trouve depuis l'adresse Pronote.
+     La liste n'apparaît que s'il n'est pas reconnu. */
+  function showFallback(show) {
+    fallback.hidden = !show;
+    if (!show) choice.value = "?";
+  }
+
+  /* Libellés selon l'ENT trouvé : ÉduConnect, compte ENT ou compte Pronote. */
+  function syncLabels(entId) {
+    const known = entId !== undefined && entId !== "?";
+    const who = !known ? "" : entId === "" ? "Pronote" : /ÉduConnect/.test(labels[entId] || "") ? "ÉduConnect" : "de ton ENT";
+    document.getElementById("ent-cred-title").textContent = known ? `Connecte-toi avec ton compte ${who}` : "Connecte-toi";
+    user.placeholder = known ? `Identifiant ${who}` : "Identifiant";
+  }
+
+  async function detect() {
+    const value = url.value.trim();
+    if (!/\./.test(value)) return;
+    const seq = ++detectSeq;
+    detected.className = "qr-state muted";
+    detected.textContent = "Recherche de ton ENT…";
+    try {
+      const res = await detectEnt(value);
+      if (seq !== detectSeq) return;
+      const found = res.ents || [];
+      detected.className = "qr-state";
+      showFallback(!found.length);
+      if (found.length && found[0] === "") {
+        detected.textContent = "✓ Pas d'ENT : connecte-toi avec ton identifiant Pronote";
+      } else if (found.length) {
+        detected.textContent = `✓ ${labels[found[0]].replace(/ · .*/, "")}`;
+      } else {
+        detected.className = "qr-state muted";
+        detected.textContent = "ENT non reconnu.";
+      }
+      syncLabels(found.length ? found[0] : undefined);
+      changed();
+    } catch (err) {
+      if (seq !== detectSeq) return;
+      detected.className = "qr-state is-error";
+      detected.textContent = err instanceof ApiError ? err.message : "Adresse invalide.";
+    }
+  }
+
+  url.addEventListener("input", () => {
+    clearTimeout(detectTimer);
+    detectTimer = setTimeout(detect, 700);
+    changed();
+  });
+  url.addEventListener("change", () => { clearTimeout(detectTimer); detect(); });
+  choice.addEventListener("change", () => { syncLabels(choice.value); changed(); });
+  [user, pass, accountPin].forEach((el) => el.addEventListener("input", changed));
+
+  /* Afficher / masquer le mot de passe (pour vérifier ce qu'on a tapé). */
+  const toggle = document.getElementById("ent-pass-toggle");
+  toggle.addEventListener("click", () => {
+    const show = pass.type === "password";
+    pass.type = show ? "text" : "password";
+    toggle.textContent = show ? "Masquer" : "Afficher";
+    toggle.setAttribute("aria-pressed", String(show));
+    pass.focus();
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (button.disabled) return;
+    sending = true;
+    update();
+    status.className = "save-status login-status";
+    // Durées mesurées avec ÉduConnect + Lycée connecté : ~12 s en tout.
+    const steps = (!fallback.hidden && choice.value === "")
+      ? [[0, "Connexion à Pronote…"], [3000, "Création de l'accès Cloche…"], [7000, "Récupération de ton emploi du temps…"]]
+      : [[0, "Connexion à ton ENT…"], [1500, "Connexion à Pronote par ton ENT…"],
+         [7500, "Création de l'accès Cloche…"], [11000, "Récupération de ton emploi du temps…"]];
+    status.textContent = `${steps[0][1]} Ça peut prendre une quinzaine de secondes.`;
+    const stepTimers = steps.slice(1).map(([ms, text]) => setTimeout(() => {
+      if (sending) status.textContent = text;
+    }, ms));
+    try {
+      const payload = { method: "ent", url: url.value.trim(), username: user.value.trim(), password: pass.value };
+      if (!fallback.hidden) payload.ent = choice.value;
+      if (!mfaStep.hidden) payload.accountPin = accountPin.value.trim();
+      currentUser = await login(payload);
+      pass.value = "";
+      pass.type = "password";
+      navigateTo("profil");
+    } catch (err) {
+      failed = !askAccountPin(form, status, err);
+      if (err instanceof ApiError && err.data.needsEnt && fallback.hidden) {
+        showFallback(true);          // ENT non reconnu : la liste apparaît
+        failed = false;
+        choice.focus();
+      }
+      setStatus(status, err instanceof ApiError ? err.message : "Connexion impossible", false);
+      if (!failed) status.className = "save-status login-status";   // étape de plus, pas une erreur
+    } finally {
+      stepTimers.forEach(clearTimeout);
+      sending = false;
+      update();
+    }
+  });
+}
+
+function bindQrLogin() {
   const form = document.getElementById("login-form");
-  const status = document.getElementById("login-status");
+  const status = form.querySelector(".login-status");
   const file = document.getElementById("qr-file");
   const text = document.getElementById("qr-text");
   const pin = document.getElementById("pin");
   const qrState = document.getElementById("qr-state");
-  const mfaStep = document.getElementById("mfa-step");
+  const mfaStep = form.querySelector(".mfa-step");
   const accountPin = document.getElementById("account-pin");
   const button = form.querySelector("button[type=submit]");
 
@@ -698,14 +911,9 @@ function bindLogin() {
       document.removeEventListener("paste", onPaste);
       navigateTo("profil");
     } catch (err) {
-      failed = true;
+      failed = !askAccountPin(form, status, err);
       setStatus(status, err instanceof ApiError ? err.message : "Image illisible", false);
-      if (err instanceof ApiError && err.data.needsAccountPin && mfaStep.hidden) {
-        mfaStep.hidden = false;      // première demande : pas une erreur, une étape de plus
-        failed = false;
-        status.className = "save-status";
-        accountPin.focus();
-      }
+      if (!failed) status.className = "save-status login-status";
     } finally {
       stepTimers.forEach(clearTimeout);
       sending = false;

@@ -9,14 +9,18 @@
    Le blocage est du scroll snapping en CSS (html.snap, voir styles.css) : le
    navigateur s'arrête sur chaque point, au doigt comme à la molette. On lit
    l'avancement de chaque passage (0 → 1) au défilement.
-   Si le système demande moins d'animations, l'intro est affichée d'un coup et
-   rien ne se bloque. La CSP interdit style="…" : tout passe par setProperty. */
+   Ce qui bouge suit le défilement (rien ne bouge tout seul) : tout reste actif
+   même si le système demande moins d'animations (Windows avec les effets
+   d'animation coupés, iPhone avec « Réduire les animations ») ; seules les
+   petites animations automatiques (arrivée des cours, flèche, notification)
+   sont alors coupées, dans styles.css. La CSP interdit style="…" : tout passe
+   par setProperty. */
 
 PixelReveal.watch(document.querySelectorAll("[data-px]"));
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-if (!still) document.documentElement.classList.add("snap");
+document.documentElement.classList.add("snap");
 
 // avancement d'une section collante : 0 quand elle arrive en haut, 1 quand elle part
 function progress(section) {
@@ -73,13 +77,6 @@ const intro = (() => {
     return ev;
   });
 
-  if (still) {
-    section.classList.add("is-still");
-    section.style.setProperty("--t", "1");
-    events.forEach((ev) => ev.classList.add("is-in"));
-    return null;
-  }
-
   // la flèche amène sur l'iPhone (la vue suivante de l'intro)
   section.querySelector(".intro-hint")?.addEventListener("click", (e) => {
     e.preventDefault();
@@ -126,15 +123,13 @@ const views = (() => {
   };
 })();
 
-/* ---------- Alerte avant le premier cours : l'écran verrouillé suit le curseur ---------- */
+/* ---------- Alerte avant le premier cours : la notification suit le curseur ---------- */
 (() => {
   const range = document.getElementById("lock-alarm");
   if (!range) return;
   const out = document.getElementById("lock-out");
-  const time = document.getElementById("lock-time");
   const notif = document.getElementById("lock-notif");
   const inText = document.getElementById("lock-in");
-  const FIRST = min("10:05");          // Sciences vie & terre, lundi 14
 
   const span = (m) => {
     const h = Math.floor(m / 60), r = m % 60;
@@ -142,9 +137,7 @@ const views = (() => {
   };
   const render = (pop) => {
     const m = Number(range.value);
-    const at = FIRST - m;
     out.textContent = `${span(m)} avant`;
-    time.textContent = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}`;
     inText.textContent = `dans ${span(m)}`;
     if (pop && !still) {
       notif.classList.remove("is-pop");
@@ -164,3 +157,58 @@ if (steps.length) {
   addEventListener("resize", run);
   run();
 }
+
+/* ---------- Molette : un geste = un arrêt ----------
+   Avec le scroll snapping seul, un petit coup de molette (1 à 3 crans) revient
+   à l'arrêt de départ : il fallait plusieurs gestes pour en sortir. Ici, dès
+   qu'on est sur un arrêt, un geste de molette mène à l'arrêt suivant (ou
+   précédent) ; l'élan du pavé tactile qui suit est absorbé. Dans les blocs de
+   texte plus hauts que l'écran (.flow), la molette défile librement, et le
+   geste qui en sort mène à l'arrêt d'après. Le doigt (iPhone) n'est pas touché. */
+(() => {
+  const root = document.documentElement;
+  let busy = false, quiet = 0, started = 0;
+
+  const top = (el) => el.getBoundingClientRect().top + scrollY;
+  function zones() {
+    const max = root.scrollHeight - innerHeight;
+    const targets = [...document.querySelectorAll(".snap-point")].map(top);
+    const free = [];
+    document.querySelectorAll(".flow").forEach((f) => {
+      const start = top(f) - parseFloat(getComputedStyle(f).scrollMarginTop || 0);
+      const end = Math.min(max, top(f) + f.offsetHeight - innerHeight);
+      targets.push(start);
+      if (end > start + 4) { free.push([start, end]); targets.push(end); }
+    });
+    targets.push(max);
+    return { free, targets: [...new Set(targets.map(Math.round))].filter((t) => t >= 0 && t <= max).sort((a, b) => a - b) };
+  }
+
+  function release() {
+    if (performance.now() - started > 450) busy = false;
+    else quiet = setTimeout(release, 120);
+  }
+
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !root.classList.contains("snap") || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    if (busy) {                                   // élan du geste précédent
+      e.preventDefault();
+      clearTimeout(quiet);
+      quiet = setTimeout(release, 160);
+      return;
+    }
+    const dir = Math.sign(e.deltaY);
+    if (!dir) return;
+    const y = scrollY;
+    const { free, targets } = zones();
+    // dans un bloc de texte haut : défilement libre tant qu'on n'en sort pas
+    if (free.some(([s, end]) => dir > 0 ? y >= s - 2 && y < end - 2 : y > s + 2 && y <= end + 2)) return;
+    const next = dir > 0 ? targets.find((t) => t > y + 2) : [...targets].reverse().find((t) => t < y - 2);
+    if (next === undefined) return;
+    e.preventDefault();
+    busy = true;
+    started = performance.now();
+    quiet = setTimeout(release, 160);
+    scrollTo({ top: next, behavior: "smooth" });
+  }, { passive: false });
+})();
