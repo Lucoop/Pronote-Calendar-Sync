@@ -266,6 +266,8 @@ def _status(lesson):
 
 
 log = logging.getLogger("cloche.pronote")
+# pronotepy écrit l'identifiant de l'élève à chaque connexion (synchros comprises)
+logging.getLogger("pronotepy").setLevel(logging.WARNING)
 
 
 class _TraceRequests:

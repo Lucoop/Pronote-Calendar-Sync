@@ -1,5 +1,7 @@
 import datetime as dt
 import json
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -128,6 +130,13 @@ class Server(unittest.TestCase):
         _, second, _ = self.login()
         self.assertEqual(first["icalUrl"], second["icalUrl"])
         self.assertEqual(len(self.db.users_to_sync()), 1)
+
+    def test_pronotepy_logs_off(self):
+        """Dans un processus neuf, comme au démarrage du serveur : pas d'identifiant dans les logs."""
+        code = ("import logging, cloche.__main__; logging.basicConfig(level=logging.INFO); import pronotepy;"
+                "print(logging.getLogger('pronotepy.pronoteAPI').isEnabledFor(logging.INFO))")
+        out = subprocess.run([sys.executable, "-c", code], cwd=WEB.parent, capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "False", out.stderr)
 
     def test_full_flow(self):
         status, me, _ = self.login()
