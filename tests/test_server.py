@@ -13,7 +13,7 @@ from cloche.engine import TZ
 from cloche.pronote import (ENTS, AuthExpired, DemoProvider, LoginError, PronoteProvider, check_pronote_url,
                             check_qr, ent_function, ent_host, normalize_pronote_url)
 from cloche.secrets_box import SecretBox
-from cloche.server import App, make_server
+from cloche.server import App, HttpError, make_server
 from cloche.sync import Syncer
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -51,6 +51,10 @@ class Client:
 
 class Server(unittest.TestCase):
     def setUp(self):
+        # T est une date fixe : sans ça, ses logs seraient purgés 30 jours plus tard
+        keep = patch("cloche.db.LOG_RETENTION_DAYS", 36500)
+        keep.start()
+        self.addCleanup(keep.stop)
         self.tmp = tempfile.TemporaryDirectory()
         data = Path(self.tmp.name)
         self.db = Database(data / "db.sqlite")
@@ -229,6 +233,25 @@ class Server(unittest.TestCase):
         status, res, _ = self.client.request("/api/ent/detect", {"url": "https://0123456a.index-education.net/pronote/"})
         self.assertEqual((status, res["ents"]), (200, ["monbureaunumerique"]))
         self.assertEqual(self.client.request("/api/ent/detect", {"url": "  "})[0], 400)
+
+    def test_feedback(self):
+        """Idée ou bug, sans être connecté ; message vérifié ; nombre limité."""
+        ok = {"kind": "idee", "message": "Un mode sombre pour le calendrier", "contact": " moi@exemple.fr "}
+        self.assertEqual(self.client.request("/api/feedback", ok)[:2], (200, {"ok": True}))
+        self.assertEqual(self.client.request("/api/feedback", ok, origin=False)[0], 403)
+        for bad in ({"kind": "spam", "message": "x" * 20}, {"kind": "bug", "message": "court"},
+                    {"kind": "bug", "message": "x" * 2001}, {"kind": "bug", "message": "x" * 20, "contact": "c" * 201},
+                    {"kind": "bug", "message": 42}):
+            with self.assertRaises(HttpError, msg=bad) as e:
+                self.app.add_feedback(bad)
+            self.assertEqual(e.exception.status, 400)
+        self.assertEqual(self.client.request("/api/feedback", {"kind": "bug", "message": "court"})[0], 400)
+        items = self.db.feedback()
+        self.assertEqual(len(items), 1)
+        self.assertEqual((items[0]["kind"], items[0]["contact"]), ("idee", "moi@exemple.fr"))
+        for _ in range(3):
+            self.client.request("/api/feedback", {"kind": "bug", "message": "Le bouton ne marche pas"})
+        self.assertEqual(self.client.request("/api/feedback", ok)[0], 429)
 
     def test_rate_limit(self):
         for _ in range(10):

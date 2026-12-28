@@ -22,6 +22,7 @@ APP = "https://cloche.todomika.fr"
 # Liens relatifs au site Cloche -> adresses absolues.
 LINKS = {
     'href="/#connexion"': f'href="{APP}/#connexion"',
+    'href="/#avis"': f'href="{APP}/#avis"',
     'href="/"': f'href="{APP}/"',
 }
 

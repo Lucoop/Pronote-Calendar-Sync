@@ -14,6 +14,7 @@ Routes :
   POST /api/ical/rotate        nouveau lien iCal (l'ancien cesse de marcher)
   POST /api/prefs              réglages d'affichage du calendrier (seuls ceux envoyés changent)
   POST /api/account/delete     supprime le compte et toutes ses données
+  POST /api/feedback           {kind: "idee" | "bug", message, [contact]} (sans connexion)
 """
 import base64
 import datetime as dt
@@ -85,6 +86,28 @@ class App:
         self.trust_proxy = trust_proxy
         self.limiter = RateLimiter()
         self.detect_limiter = RateLimiter(per_ip=20, total=120)
+        self.feedback_limiter = RateLimiter(per_ip=5, total=60, period=3600)
+
+    # ---------- Idées et bugs ----------
+
+    def add_feedback(self, data):
+        kind = data.get("kind")
+        message = data.get("message")
+        contact = data.get("contact") or ""
+        if kind not in ("idee", "bug"):
+            raise HttpError(400, "Choisis « Une idée » ou « Un bug ».")
+        if not isinstance(message, str) or not isinstance(contact, str):
+            raise HttpError(400)
+        message = message.strip().replace("\r\n", "\n")
+        contact = " ".join(contact.split())
+        if len(message) < 10:
+            raise HttpError(400, "Écris un peu plus (10 caractères au moins).")
+        if len(message) > 2000:
+            raise HttpError(400, "Message trop long (2 000 caractères au plus).")
+        if len(contact) > 200:
+            raise HttpError(400, "Contact trop long (200 caractères au plus).")
+        self.db.add_feedback(kind, message, contact)
+        log.info("Avis reçu : %s", "idée" if kind == "idee" else "bug")
 
     # ---------- Comptes ----------
 
@@ -298,6 +321,11 @@ def make_server(app: App, host="127.0.0.1", port=8080):
                     if token:
                         app.db.delete_session(token_hash(token))
                     return self.json(200, {"ok": True}, {"Set-Cookie": app.cookie("", 0)})
+                if path == "/api/feedback":
+                    if not app.feedback_limiter.allow(self.client_ip()):
+                        raise HttpError(429, "Beaucoup de messages d'un coup : réessaie dans une heure.")
+                    app.add_feedback(data)
+                    return self.json(200, {"ok": True})
                 user = self.current_user()
                 if path == "/api/ical/rotate":
                     app.rotate_ical(user["id"])

@@ -37,9 +37,17 @@ CREATE TABLE IF NOT EXISTS logs (
     change      TEXT
 );
 CREATE INDEX IF NOT EXISTS logs_user_at ON logs(user_id, at DESC);
+CREATE TABLE IF NOT EXISTS feedback (          -- idées et bugs envoyés depuis le site
+    id          INTEGER PRIMARY KEY,
+    at          TEXT NOT NULL,
+    kind        TEXT NOT NULL CHECK (kind IN ('idee','bug')),
+    message     TEXT NOT NULL,
+    contact     TEXT NOT NULL DEFAULT ''   -- facultatif, pour pouvoir répondre
+);
 """
 
 LOG_RETENTION_DAYS = 30
+FEEDBACK_RETENTION_DAYS = 365
 
 
 def utcnow():
@@ -165,6 +173,21 @@ class Database:
                 item["change"] = json.loads(r["change"])
             out.append(item)
         return out
+
+    # ---------- Idées et bugs ----------
+
+    def add_feedback(self, kind, message, contact=""):
+        with self._write, self.connect() as c:
+            limit = (utcnow() - dt.timedelta(days=FEEDBACK_RETENTION_DAYS)).isoformat()
+            c.execute("DELETE FROM feedback WHERE at<?", (limit,))
+            c.execute("INSERT INTO feedback (at, kind, message, contact) VALUES (?,?,?,?)",
+                      (utcnow().isoformat(), kind, message, contact))
+
+    def feedback(self, limit=200):
+        with self.connect() as c:
+            rows = c.execute("SELECT id, at, kind, message, contact FROM feedback"
+                             " ORDER BY at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
 
     # ---------- Sessions du site ----------
 
