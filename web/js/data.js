@@ -49,6 +49,11 @@ async function api(path, body) {
   return data;
 }
 
+/** Idée (« idee ») ou bug (« bug »), sans connexion. */
+function sendFeedback(kind, message, contact) {
+  return api("/api/feedback", { kind, message, contact });
+}
+
 /* Les logs sont lus une fois par affichage de page (voir refreshData). */
 let logsPromise = null;
 

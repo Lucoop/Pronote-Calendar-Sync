@@ -621,6 +621,19 @@ textarea { resize: vertical; font-family: ui-monospace, monospace; font-size: va
 }
 .method-btn[aria-pressed="true"] { color: var(--text); background: var(--surface-hover); }
 
+/* Page de secours (hors-ligne.html) */
+.offline-page { min-height: 100svh; display: grid; place-items: center; padding: var(--s-4); }
+.offline-card { max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: var(--s-4); padding: var(--s-6) var(--s-5); text-align: center; }
+.offline-card .btn { text-decoration: none; }
+.offline-card h1 { font-size: var(--t-l); font-weight: 600; }
+
+/* Une idée ? Un bug ? */
+.feedback { display: flex; flex-direction: column; gap: var(--s-5); }
+.feedback .method-switch { width: 100%; margin-bottom: 0; }
+.feedback textarea, .feedback input[type="text"] { margin-top: var(--s-3); padding: var(--s-2) var(--s-3); }
+.feedback textarea { display: block; font-family: inherit; font-size: var(--t-m); }
+.feedback .login-actions { padding-top: 0; }
+
 /* Connexion par l'ENT */
 .login input[type="url"], .login .ent-choice { margin-top: var(--s-3); }
 .login .ent-choice { display: block; width: 100%; max-width: none; padding: var(--s-2) var(--s-3); }
@@ -1050,6 +1063,7 @@ html.snap .about-hero { min-height: calc(100svh - var(--s-6) * 2); }
 .about-faq summary::-webkit-details-marker { display: none; }
 .about-faq summary::after { content: "+"; color: var(--text-2); font-weight: 400; }
 .about-faq details[open] summary::after { content: "−"; }
+.about-feedback { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); margin-top: var(--s-3); }
 .about-faq details p { padding: 0 var(--s-5) var(--s-4); }
 
 .about-page .site-footer { padding-left: var(--s-4); padding-right: var(--s-4); }

@@ -9,7 +9,10 @@ const VIEWS = {
   profil: { title: "Profil", render: renderProfile },
   logs: { title: "Logs", render: renderLogs },
   connexion: { title: "Connexion", render: renderLogin },   // hors menu
+  avis: { title: "Une idée ? Un bug ?", render: renderFeedback },   // hors menu, sans connexion
 };
+/* pages visibles sans être connecté */
+const PUBLIC_VIEWS = new Set(["connexion", "avis"]);
 const DEFAULT_VIEW = "accueil";
 /* anciennes adresses encore valides */
 const VIEW_ALIASES = { parametres: "profil", journal: "logs" };
@@ -927,6 +930,77 @@ function bindQrLogin() {
   });
 }
 
+/* ---------- Une idée ? Un bug ? ---------- */
+
+const FEEDBACK_HINTS = {
+  idee: "Ce qui te manque, ou ce qui te simplifierait la vie.",
+  bug: "Ce que tu faisais, ce qui s'est passé, et ton appareil (iPhone, Android, ordinateur).",
+};
+
+async function renderFeedback() {
+  return `
+    <h1 class="view-title" tabindex="-1">Une idée ? Un bug ?</h1>
+    <p class="muted intro">Propose une fonctionnalité ou signale un problème.</p>
+    <form class="card feedback" id="feedback-form" data-px novalidate>
+      <div class="method-switch" role="group" aria-label="Type de message">
+        <button type="button" class="method-btn" data-kind="idee" aria-pressed="true">Une idée</button>
+        <button type="button" class="method-btn" data-kind="bug" aria-pressed="false">Un bug</button>
+      </div>
+      <div>
+        <label class="step-title" for="fb-message">Ton message</label>
+        <p class="muted" id="fb-hint">${esc(FEEDBACK_HINTS.idee)}</p>
+        <textarea id="fb-message" rows="6" maxlength="2000" aria-describedby="fb-hint"></textarea>
+      </div>
+      <div>
+        <label class="step-title" for="fb-contact">Pour te répondre (facultatif)</label>
+        <p class="muted" id="fb-contact-hint">Une adresse e-mail, par exemple. Le message est gardé un an au plus, sans lien avec ton compte.</p>
+        <input type="text" id="fb-contact" maxlength="200" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="fb-contact-hint" />
+      </div>
+      <div class="login-actions">
+        <button type="submit" class="btn" disabled>Envoyer</button>
+        <p class="save-status" role="status" aria-live="polite"></p>
+      </div>
+    </form>`;
+}
+
+function bindFeedback() {
+  const form = document.getElementById("feedback-form");
+  const message = document.getElementById("fb-message");
+  const contact = document.getElementById("fb-contact");
+  const submit = form.querySelector("[type=submit]");
+  const status = form.querySelector(".save-status");
+  const kinds = [...form.querySelectorAll("[data-kind]")];
+  let kind = "idee", busy = false;
+  const sync = () => { submit.disabled = busy || message.value.trim().length < 10; };
+
+  kinds.forEach((b) => b.addEventListener("click", () => {
+    kind = b.dataset.kind;
+    kinds.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    document.getElementById("fb-hint").textContent = FEEDBACK_HINTS[kind];
+  }));
+  message.addEventListener("input", () => { status.textContent = ""; sync(); });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    busy = true;
+    sync();
+    status.className = "save-status";
+    status.textContent = "Envoi…";
+    try {
+      await sendFeedback(kind, message.value, contact.value);
+      message.value = "";
+      status.className = "save-status is-success";
+      status.textContent = "Message envoyé, merci !";
+    } catch (err) {                       // le texte reste en place pour réessayer
+      status.className = "save-status is-error";
+      status.textContent = err.message;
+    }
+    busy = false;
+    sync();
+  });
+}
+
 /* ---------- Footer ---------- */
 
 function footerLink(label, url, missing) {
@@ -941,6 +1015,7 @@ function renderFooter() {
     footerLink(APP_CONFIG.name, APP_CONFIG.aboutUrl, ""),
     footerLink(APP_CONFIG.mainSiteUrl.replace(/^https?:\/\//, ""), APP_CONFIG.mainSiteUrl, ""),
     footerLink("GitHub", APP_CONFIG.githubUrl, "Lien GitHub à configurer"),
+    `<a href="#avis" data-nav="avis">Une idée ? Un bug ?</a>`,
   ].join(sep);
 }
 
@@ -1095,12 +1170,12 @@ const SKELETONS = {
     ${sk("25%", 28, ";margin-bottom:12px")}
     ${[0, 1, 2].map(() => `<div class="card">${sk("20%", 14)}${sk("60%", 18, ";margin-top:8px")}</div>`).join("")}</div>`,
 };
-const BINDERS = { profil: bindProfile, connexion: bindLogin };
+const BINDERS = { profil: bindProfile, connexion: bindLogin, avis: bindFeedback };
 
 async function navigateTo(view, { focus = true, replace = false } = {}) {
   view = VIEW_ALIASES[view] || view;
   if (!VIEWS[view]) view = DEFAULT_VIEW;
-  if (!currentUser) view = "connexion";
+  if (!currentUser && !PUBLIC_VIEWS.has(view)) view = "connexion";
   if (location.hash !== `#${view}`) {
     if (replace) history.replaceState(null, "", `#${view}`);
     else history.pushState(null, "", `#${view}`);
@@ -1189,6 +1264,11 @@ addEventListener("pageshow", (e) => { if (e.persisted) recheckSession(); });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") recheckSession();
 });
+
+/* Garde une page de secours dans le navigateur, affichée si le serveur est éteint (sw.js) */
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
 
 async function start() {
   renderFooter();

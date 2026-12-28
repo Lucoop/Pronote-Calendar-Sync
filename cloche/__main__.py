@@ -1,4 +1,4 @@
-"""Point d'entrée : python -m cloche [serve | once | users | backup | decrypt-backup]
+"""Point d'entrée : python -m cloche [serve | once | users | avis | backup | decrypt-backup]
 
 Variables d'environnement :
   DATA_DIR       dossier des données (base + clé)         défaut : data
@@ -31,7 +31,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(prog="cloche")
     parser.add_argument("command", nargs="?", default="serve",
-                        choices=["serve", "once", "users", "backup", "decrypt-backup"])
+                        choices=["serve", "once", "users", "avis", "backup", "decrypt-backup"])
     parser.add_argument("files", nargs="*", help="decrypt-backup : SAUVEGARDE.enc SORTIE.sqlite")
     parser.add_argument("--user", type=int, help="once : un seul utilisateur")
     parser.add_argument("--allow-empty", action="store_true",
@@ -68,6 +68,17 @@ def main():
                 flag = "  (reconnexion nécessaire)" if r["needs_login"] else ""
                 since = dt.datetime.fromisoformat(r["created_at"]).astimezone(TZ).strftime("%d/%m/%Y %H:%M")
                 print(f"{r['id']:>4}  inscrit le {since}  {r['name']} — {r['school']}{flag}")
+        return
+    if args.command == "avis":
+        items = db.feedback()
+        if not items:
+            print("Aucune idée ni aucun bug reçu.")
+        for f in reversed(items):
+            at = dt.datetime.fromisoformat(f["at"]).astimezone(TZ).strftime("%d/%m/%Y %H:%M")
+            kind = "IDÉE" if f["kind"] == "idee" else "BUG "
+            contact = f"  (contact : {f['contact']})" if f["contact"] else ""
+            print(f"#{f['id']:<4} {at}  {kind}{contact}")
+            print("      " + f["message"].replace("\n", "\n      "))
         return
     if args.command == "once":
         if args.user:
